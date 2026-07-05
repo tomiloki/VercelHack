@@ -344,7 +344,7 @@ test('logCheckIn tool exposes adaptation details from the domain service', async
     },
   })
 
-  const execute = (tools.logCheckIn as { execute: (input: { message: string }) => Promise<unknown> }).execute
+  const execute = (tools.logCheckIn as unknown as { execute: (input: { message: string }) => Promise<unknown> }).execute
   const result = (await execute({ message: 'Estoy cansado.' })) as {
     ok: boolean
     adaptationApplied: boolean
@@ -389,7 +389,7 @@ test('redeemReward tool returns a clear structured error from the domain service
     },
   })
 
-  const execute = (tools.redeemReward as { execute: (input: { rewardId: string }) => Promise<unknown> }).execute
+  const execute = (tools.redeemReward as unknown as { execute: (input: { rewardId: string }) => Promise<unknown> }).execute
   const result = (await execute({ rewardId: '550e8400-e29b-41d4-a716-446655440000' })) as {
     ok: boolean
     error: { code: string; message: string } | null

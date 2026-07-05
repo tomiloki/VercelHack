@@ -1,7 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MockLanguageModelV3, mockValues } from 'ai/test'
+import { MockLanguageModelV3 } from 'ai/test'
 import { createHabitQuestAgent, HABITQUEST_AGENT_INSTRUCTIONS } from '../lib/ai/habitquest-agent'
+
+type MockGenerateResult = Awaited<ReturnType<MockLanguageModelV3['doGenerate']>>
+
+function mockGenerateValues(...values: MockGenerateResult[]) {
+  let index = 0
+
+  return async () => {
+    const value = values[index]
+    index += 1
+
+    if (!value) {
+      throw new Error(`No mock generate result configured for call ${index}`)
+    }
+
+    return value
+  }
+}
 
 function createUsage() {
   return {
@@ -37,7 +54,7 @@ test('agent can use a real planning tool through the tool loop', async () => {
   const calls: Array<{ focus: string | null | undefined; maxItems: number | undefined }> = []
 
   const model = new MockLanguageModelV3({
-    doGenerate: mockValues(
+    doGenerate: mockGenerateValues(
       {
         content: [
           {
@@ -126,7 +143,7 @@ test('agent can log a fatigue check-in and rely on the adapted plan result', asy
   const checkInCalls: Array<{ message: string; intent: string | null | undefined }> = []
 
   const model = new MockLanguageModelV3({
-    doGenerate: mockValues(
+    doGenerate: mockGenerateValues(
       {
         content: [
           {
@@ -225,7 +242,7 @@ test('agent can complete onboarding when user describes their goals', async () =
   const onboardingCalls: Array<{ goalIds: string[] }> = []
 
   const model = new MockLanguageModelV3({
-    doGenerate: mockValues(
+    doGenerate: mockGenerateValues(
       {
         content: [
           {
@@ -296,7 +313,7 @@ test('agent can mark an activity as complete and report points awarded', async (
   const completionCalls: Array<{ planItemId: string }> = []
 
   const model = new MockLanguageModelV3({
-    doGenerate: mockValues(
+    doGenerate: mockGenerateValues(
       {
         content: [
           {
@@ -365,7 +382,7 @@ test('agent can redeem a reward and report remaining points', async () => {
   const redeemCalls: Array<{ rewardId: string }> = []
 
   const model = new MockLanguageModelV3({
-    doGenerate: mockValues(
+    doGenerate: mockGenerateValues(
       {
         content: [
           {

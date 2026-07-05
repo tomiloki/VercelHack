@@ -1,9 +1,7 @@
 'use client'
 
-import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Activity } from '@/lib/types'
-import { useAppStore } from '@/lib/store'
 import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import {
@@ -46,42 +44,20 @@ function ActivityIcon({ activity }: { activity: Activity }) {
 }
 
 export function ActivityCard({ activity, completedCount = 0, availablePoints = 0 }: ActivityCardProps) {
-  const [isAnimating, setIsAnimating] = useState(false)
-  const { completeActivity } = useAppStore()
-
   const isPositive = activity.type === 'positive'
   const canUse = isPositive || availablePoints >= activity.points
 
-  const handleComplete = () => {
-    if (!canUse) return
-
-    setIsAnimating(true)
-    completeActivity(activity.id, activity.duration)
-    setTimeout(() => setIsAnimating(false), 600)
-  }
-
   return (
-    <motion.div whileHover={{ y: canUse ? -3 : 0 }} whileTap={{ scale: canUse ? 0.98 : 1 }}>
+    <motion.div whileHover={{ y: canUse ? -3 : 0 }}>
       <Card
         className={cn(
           'group relative h-full overflow-hidden p-4 transition-all',
-          canUse ? 'cursor-pointer shadow-sm hover:shadow-md' : 'cursor-not-allowed opacity-65',
+          canUse ? 'shadow-sm hover:shadow-md' : 'opacity-65',
           isPositive
             ? 'border-positive/20 bg-card hover:border-positive/40 hover:bg-positive/5'
             : 'border-treat/25 bg-card hover:border-treat/50 hover:bg-treat/5',
-          isAnimating && (isPositive ? 'ring-2 ring-positive' : 'ring-2 ring-treat'),
         )}
-        onClick={handleComplete}
       >
-        {isAnimating && (
-          <motion.div
-            initial={{ scale: 0, opacity: 1 }}
-            animate={{ scale: 2, opacity: 0 }}
-            transition={{ duration: 0.5 }}
-            className={cn('absolute inset-0 rounded-lg', isPositive ? 'bg-positive/20' : 'bg-treat/20')}
-          />
-        )}
-
         <div className="relative flex items-start gap-3">
           <div
             className={cn(

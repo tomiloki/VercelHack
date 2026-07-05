@@ -5,7 +5,6 @@ import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import { BalanceMeter } from './balance-meter'
 import { ActivityCard } from './activity-card'
-import { AddActivityDialog } from './add-activity-dialog'
 import { ChatPanel } from './chat-panel'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
@@ -62,6 +61,13 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
 
   const scrollToCoachChat = () => {
     document.getElementById('coach-chat')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    })
+  }
+
+  const scrollToTodayPlan = () => {
+    document.getElementById('today-plan')?.scrollIntoView({
       behavior: 'smooth',
       block: 'start',
     })
@@ -180,7 +186,7 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
                   <MessageCircle className="h-4 w-4" />
                   Hacer check-in
                 </Button>
-                <Button variant="outline" className="gap-2 bg-background/60">
+                <Button variant="outline" className="gap-2 bg-background/60" onClick={scrollToTodayPlan}>
                   <CalendarCheck className="h-4 w-4" />
                   Ver el plan de hoy
                 </Button>
@@ -222,7 +228,7 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
             redeemedPoints={redeemedPoints}
           />
 
-          <Card className="p-5">
+          <Card id="today-plan" className="p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-primary">Hoy</p>
@@ -365,7 +371,6 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
                     Recompensas
                   </TabsTrigger>
                 </TabsList>
-                <AddActivityDialog />
               </div>
             </div>
 
