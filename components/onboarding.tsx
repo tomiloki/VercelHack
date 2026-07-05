@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
-import { Bot, ChevronRight, Clock3, Gift, MessageCircle, Sparkles, Target } from 'lucide-react'
+import { Bot, ChevronRight, Gift, MessageCircle, Sparkles, Target, TimerReset } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
@@ -11,14 +11,13 @@ import {
   buildOnboardingPersistenceInput,
   buildOnboardingSummary,
   createEmptyOnboardingDraft,
-  parseAvailableMinutes,
   resolveGoalSelection,
   splitNaturalLanguageList,
   type HabitQuestOnboardingDraft,
 } from '@/lib/ai/habitquest-onboarding'
 import { GOALS } from '@/lib/types'
 
-type OnboardingStep = 'displayName' | 'goals' | 'activities' | 'patterns' | 'time' | 'rewards' | 'review'
+type OnboardingStep = 'displayName' | 'goals' | 'activities' | 'rewards' | 'review'
 
 type ChatMessage = {
   role: 'assistant' | 'user'
@@ -26,18 +25,10 @@ type ChatMessage = {
 }
 
 const STEP_PROMPTS: Record<Exclude<OnboardingStep, 'review'>, string> = {
-  displayName:
-    'Hola. Soy HabitQuest. Antes de planificar nada, decime cómo querés que te llame.',
-  goals:
-    'Buenísimo. Ahora contame qué querés mejorar. Podés escribirlo en tus palabras o tocar algunos objetivos sugeridos.',
-  activities:
-    'Dale. ¿Qué actividades positivas te gustaría hacer más seguido? Escribilas separadas por coma.',
-  patterns:
-    '¿Qué patrones te gustaría moderar un poco? Ejemplo: scroll infinito, dormir tarde, picoteo, etc.',
-  time:
-    '¿Cuánto tiempo real tenés por día para invertir en estas acciones? Decímelo simple: 15, 30, 45, 60 minutos...',
-  rewards:
-    'Último paso: ¿qué recompensas personales te gustaría desbloquear? Ejemplo: un episodio, gaming, un café especial.',
+  displayName: 'Hola. Soy HabitQuest. Para arrancar rapido: como queres que te llame?',
+  goals: 'Buenisimo. Que queres mejorar hoy? Podes escribirlo o tocar algunos objetivos sugeridos.',
+  activities: 'Que acciones simples te sirven? Ejemplo: caminar 10 minutos, respirar, ordenar el escritorio. Si no sabes, escribi no.',
+  rewards: 'Ultimo paso: que permisos conscientes queres desbloquear? Ejemplo: un episodio, gaming, cafe especial. Si no aplica, escribi no.',
 }
 
 function isSkipAnswer(input: string) {
@@ -71,12 +62,7 @@ export function Onboarding({ onCompleted }: OnboardingProps) {
   const [input, setInput] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: 'assistant',
-      text: STEP_PROMPTS.displayName,
-    },
-  ])
+  const [messages, setMessages] = useState<ChatMessage[]>([{ role: 'assistant', text: STEP_PROMPTS.displayName }])
 
   const selectedGoals = draft.goalIds
   const canSubmit = input.trim().length > 0 || (step === 'goals' && selectedGoals.length > 0)
@@ -105,7 +91,10 @@ export function Onboarding({ onCompleted }: OnboardingProps) {
       ...current,
       {
         role: 'assistant',
-        text: `Perfecto. Te resumo lo que entendí:\n${buildOnboardingSummary(updatedDraft)}\n\nSi te cierra, completo el onboarding y te abro el dashboard.`,
+        text: `Perfecto. Te resumo lo minimo para arrancar:
+${buildOnboardingSummary(updatedDraft)}
+
+Si te cierra, completo el setup y te abro el dashboard.`,
       },
     ])
   }
@@ -140,7 +129,7 @@ export function Onboarding({ onCompleted }: OnboardingProps) {
           ...current,
           {
             role: 'assistant',
-            text: 'Todavía no pude mapear esos objetivos. Elegí alguno sugerido o decímelo más concreto, por ejemplo: foco, descanso, menos estrés.',
+            text: 'Todavia no pude mapear esos objetivos. Elegi alguno sugerido o decimelo mas concreto, por ejemplo: foco, descanso o menos estres.',
           },
         ])
         return
@@ -156,37 +145,6 @@ export function Onboarding({ onCompleted }: OnboardingProps) {
       const desiredActivities = isSkipAnswer(userText) ? [] : splitNaturalLanguageList(userText)
       const updatedDraft = { ...draft, desiredActivities }
 
-      setDraft(updatedDraft)
-      setStep('patterns')
-      pushAssistantPrompt('patterns')
-      return
-    }
-
-    if (step === 'patterns') {
-      const avoidPatterns = isSkipAnswer(userText) ? [] : splitNaturalLanguageList(userText)
-      const updatedDraft = { ...draft, avoidPatterns }
-
-      setDraft(updatedDraft)
-      setStep('time')
-      pushAssistantPrompt('time')
-      return
-    }
-
-    if (step === 'time') {
-      const availableMinutes = parseAvailableMinutes(userText)
-
-      if (!availableMinutes) {
-        setMessages((current) => [
-          ...current,
-          {
-            role: 'assistant',
-            text: 'Necesito un tiempo más concreto. Por ejemplo: 15, 30, 45 o 60 minutos por día.',
-          },
-        ])
-        return
-      }
-
-      const updatedDraft = { ...draft, availableMinutes }
       setDraft(updatedDraft)
       setStep('rewards')
       pushAssistantPrompt('rewards')
@@ -206,7 +164,7 @@ export function Onboarding({ onCompleted }: OnboardingProps) {
     const payload = buildOnboardingPersistenceInput(draft)
 
     if (!payload.goalIds.length) {
-      setError('Te falta al menos un objetivo para completar el onboarding.')
+      setError('Te falta al menos un objetivo para completar el setup.')
       return
     }
 
@@ -216,31 +174,26 @@ export function Onboarding({ onCompleted }: OnboardingProps) {
     try {
       const response = await fetch('/api/onboarding/complete', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
 
       const result = (await response.json()) as { ok: boolean; error?: string }
 
       if (!response.ok || !result.ok) {
-        setError(result.error ?? 'No pude guardar el onboarding.')
+        setError(result.error ?? 'No pude guardar el setup.')
         return
       }
 
       setMessages((current) => [
         ...current,
-        {
-          role: 'assistant',
-          text: 'Listo. Ya persistí tus objetivos, actividades iniciales y recompensas. Vamos al dashboard.',
-        },
+        { role: 'assistant', text: 'Listo. Ya guarde lo minimo para arrancar. Vamos al dashboard.' },
       ])
 
       router.refresh()
       onCompleted()
     } catch {
-      setError('Hubo un problema al guardar el onboarding.')
+      setError('Hubo un problema al guardar el setup.')
     } finally {
       setIsSaving(false)
     }
@@ -254,42 +207,43 @@ export function Onboarding({ onCompleted }: OnboardingProps) {
             <div>
               <p className="inline-flex items-center gap-2 rounded-full bg-background/75 px-3 py-1 text-xs font-medium text-primary">
                 <Bot className="h-3.5 w-3.5" />
-                Tu coach personal
+                Setup corto
               </p>
               <h1 className="mt-4 font-serif text-4xl font-semibold tracking-tight text-foreground">
-                Hablemos primero. Tu plan empieza con una conversación.
+                Tres respuestas y ya tenes un plan para hoy.
               </h1>
               <p className="mt-4 text-base leading-7 text-muted-foreground">
-                En dos minutos te conocemos y armamos tu primera rutina del día. Sin formularios, sin pasos complicados.
+                No queremos otro formulario eterno. Con nombre, objetivo y un par de preferencias alcanza para darte
+                acciones utiles ahora.
               </p>
 
               <div className="mt-6 space-y-3">
                 <div className="flex items-start gap-3 rounded-2xl bg-background/70 p-4">
                   <Target className="mt-0.5 h-5 w-5 text-primary" />
                   <div>
-                    <p className="font-medium text-foreground">Objetivos reales</p>
-                    <p className="text-sm text-muted-foreground">Foco, descanso, estrés, energía, hábitos, balance digital.</p>
+                    <p className="font-medium text-foreground">Objetivo del dia</p>
+                    <p className="text-sm text-muted-foreground">Foco, descanso, energia, estres o balance digital.</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3 rounded-2xl bg-background/70 p-4">
-                  <Clock3 className="mt-0.5 h-5 w-5 text-primary" />
+                  <TimerReset className="mt-0.5 h-5 w-5 text-primary" />
                   <div>
-                    <p className="font-medium text-foreground">Tiempo disponible</p>
-                    <p className="text-sm text-muted-foreground">Para sugerir pasos sostenibles en vez de humo aspiracional.</p>
+                    <p className="font-medium text-foreground">Acciones realistas</p>
+                    <p className="text-sm text-muted-foreground">Pasos chicos, concretos y posibles en un dia normal.</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3 rounded-2xl bg-background/70 p-4">
                   <Gift className="mt-0.5 h-5 w-5 text-primary" />
                   <div>
-                    <p className="font-medium text-foreground">Recompensas conscientes</p>
-                    <p className="text-sm text-muted-foreground">Para que el coach sepa qué ofrecerte desde el primer día.</p>
+                    <p className="font-medium text-foreground">Permisos conscientes</p>
+                    <p className="text-sm text-muted-foreground">Recompensas desbloqueadas por reglas visibles, no por esfuerzo arbitrario.</p>
                   </div>
                 </div>
               </div>
             </div>
 
             <p className="mt-6 text-sm text-muted-foreground">
-              Tomamos nota de todo lo que contás para que el plan sea tuyo, no genérico.
+              Si no sabes que responder, escribi no y el coach arranca con defaults sanos.
             </p>
           </div>
         </Card>
@@ -298,7 +252,7 @@ export function Onboarding({ onCompleted }: OnboardingProps) {
           <div className="mb-4 flex items-center justify-between gap-3 border-b border-border/70 pb-4">
             <div>
               <p className="text-sm font-medium text-foreground">Coach HabitQuest</p>
-              <p className="text-sm text-muted-foreground">Respondé en lenguaje natural. El coach guía el setup.</p>
+              <p className="text-sm text-muted-foreground">Responde natural. El setup no deberia tomar mas de un minuto.</p>
             </div>
             <div className="rounded-2xl bg-primary/10 p-3 text-primary">
               <Sparkles className="h-5 w-5" />
@@ -346,22 +300,16 @@ export function Onboarding({ onCompleted }: OnboardingProps) {
                   step === 'displayName'
                     ? 'Ej: Tomi'
                     : step === 'goals'
-                      ? 'Ej: quiero más foco y menos estrés'
+                      ? 'Ej: quiero mas foco y menos estres'
                       : step === 'activities'
-                        ? 'Ej: caminar 15 minutos, respirar profundo'
-                        : step === 'patterns'
-                          ? 'Ej: scroll infinito, acostarme tardísimo'
-                          : step === 'time'
-                            ? 'Ej: 30 minutos'
-                            : 'Ej: un episodio, un café especial'
+                        ? 'Ej: caminar 10 minutos, tomar agua, ordenar el escritorio'
+                        : 'Ej: un episodio, gaming, cafe especial'
                 }
                 rows={3}
               />
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs text-muted-foreground">
-                  {step === 'goals'
-                    ? 'Podés escribir objetivos o combinarlos con los chips.'
-                    : 'Si no aplica, escribí “no”.'}
+                  {step === 'goals' ? 'Podes escribir objetivos o combinarlos con los chips.' : 'Si no aplica, escribi no.'}
                 </p>
                 <Button onClick={handleConversationStep} disabled={!canSubmit}>
                   Seguir
@@ -376,9 +324,7 @@ export function Onboarding({ onCompleted }: OnboardingProps) {
                 <pre className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{buildOnboardingSummary(draft)}</pre>
               </Card>
               <div className="flex items-center justify-between gap-3">
-                <p className="text-xs text-muted-foreground">
-                  Guardamos tus objetivos, actividades y recompensas para arrancar.
-                </p>
+                <p className="text-xs text-muted-foreground">Guardamos lo minimo para crear tu primera experiencia.</p>
                 <Button onClick={handleCompleteOnboarding} disabled={isSaving}>
                   {isSaving ? 'Guardando...' : 'Empezar'}
                   <MessageCircle className="ml-2 h-4 w-4" />

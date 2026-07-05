@@ -45,23 +45,21 @@ export function AuthCard({ isConfigured }: AuthCardProps) {
 
         <h1 className="font-serif text-4xl font-semibold text-foreground">HabitQuest</h1>
         <p className="mt-3 text-base leading-7 text-muted-foreground">
-          Tu coach personal de bienestar. Armamos un plan realista para tu día, completás acciones positivas,
-          ganás puntos y desbloqueás recompensas que vos elegiste.
+          Cuando no sabes que hacer ahora, HabitQuest te propone 3-5 acciones realistas en segundos y te ayuda a
+          desbloquear permisos conscientes con reglas claras.
         </p>
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           <div className="rounded-2xl border border-border bg-background/70 p-4">
             <UserRound className="mb-2 h-5 w-5 text-primary" />
-            <p className="font-medium text-foreground">Sin registro complicado</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Comenzás en segundos. Sin formularios, sin contraseña.
-            </p>
+            <p className="font-medium text-foreground">Demo sin friccion</p>
+            <p className="mt-1 text-sm text-muted-foreground">Entras en segundos. Sin formularios largos, sin contrasena.</p>
           </div>
           <div className="rounded-2xl border border-border bg-background/70 p-4">
             <ShieldCheck className="mb-2 h-5 w-5 text-primary" />
-            <p className="font-medium text-foreground">Tu historial seguro</p>
+            <p className="font-medium text-foreground">Tu avance guardado</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Tu plan, tus puntos y tus recompensas se guardan automáticamente.
+              Tu plan y tus permisos se guardan automaticamente para que puedas seguir despues.
             </p>
           </div>
         </div>
@@ -76,7 +74,7 @@ export function AuthCard({ isConfigured }: AuthCardProps) {
           <div className="mt-8 rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4">
             <p className="font-medium text-foreground">Servicio no disponible</p>
             <p className="mt-2 text-sm text-muted-foreground">
-              HabitQuest no está disponible en este momento. Por favor intentá más tarde.
+              HabitQuest no esta disponible en este momento. Por favor intenta mas tarde.
             </p>
           </div>
         )}

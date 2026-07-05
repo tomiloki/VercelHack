@@ -1,95 +1,44 @@
-# HabitQuest - Product Roadmap
+# HabitQuest Product Roadmap
 
-## Current product judgment
+## Current positioning
 
-HabitQuest currently works as a hackathon MVP: it demonstrates a conversational habit loop with authenticated persistence, AI tools, daily planning, completions, wallet and rewards.
+HabitQuest is now framed as a decision helper, not a generic habit tracker.
 
-As a consumer product, it is not finished yet. The biggest gap is not technical; it is product clarity. The current version proves that the loop can exist, but the next version should make the user value obvious in the first few seconds.
+North star:
 
-## What the current MVP solves
+> When you do not know what to do right now, HabitQuest gives you 3-5 realistic actions in seconds.
 
-HabitQuest helps a user who wants to do something positive today but does not want to manually manage a rigid habit tracker.
+## What changed in this pass
 
-The strongest current value proposition is:
+- Removed visible points from the product contract.
+- Reframed rewards as conscious permissions.
+- Shortened onboarding for demo use.
+- Made dashboard copy focus on clarity, next action, and unlocked permissions.
+- Added reward unlock rules to the data model.
 
-> Talk to a coach, get a small realistic plan, complete actions, and see progress reflected in the dashboard.
+## MVP quality bar
 
-That is useful for a demo because it shows the agent as the product, not as a decorative chatbot.
+A public demo should make sense without explanation:
 
-## What still feels weak
+1. User enters quickly.
+2. User understands the promise in the hero.
+3. User gets a plan from the coach.
+4. User completes actions.
+5. User sees conscious permissions unlock.
+6. User can check in and adapt the plan.
 
-### 1. The product should start from a sharper moment
+## Next iterations
 
-The current loop is broad: onboarding, planning, check-ins, completions and rewards.
-
-The sharper emotional moment is:
-
-> "I do not know what to do right now, but I want to make a better choice."
-
-The next version should optimize for getting from that state to 3-5 useful actions in seconds.
-
-### 2. Points can feel arbitrary
-
-The current MVP uses points to unlock personal rewards. That is easy to understand technically, but it raises a product question:
-
-> Why is one positive action worth more points than another?
-
-For a more mature product, rewards could unlock through legible rules instead of raw points:
-
-- complete 3 actions today;
-- complete one action from a specific category;
-- finish the daily plan;
-- keep a lightweight streak.
-
-This makes the reward feel like a conscious permission rule, not a fake economy.
-
-### 3. The user should not have to browse too much
-
-If the agent is the product, the user should not need to manage a large activity catalog manually.
-
-The better pattern is:
-
-- curated activity library in the backend;
-- agent proposes a short menu;
-- user can accept, swap, or ask for something easier.
-
-### 4. Mobile needs a stronger default flow
-
-For a public demo, mobile should focus on the plan first:
-
-- today's plan visible immediately;
-- coach prompt card for the next best action;
-- chat available as the main interaction, but not blocking the plan view.
-
-Desktop can keep a split layout between chat and dashboard.
-
-## Recommended next product direction
-
-The next iteration should move toward:
-
-```text
-Open app
-  -> agent proposes 3-5 realistic actions
-  -> user picks or asks for easier option
-  -> app tracks completion
-  -> reward unlocks through a readable rule
-```
-
-This keeps the original spirit but reduces friction.
-
-## Product decision backlog
-
-| Area | Current MVP | Stronger next version |
+| Area | Current MVP | Next improvement |
 | --- | --- | --- |
-| Primary moment | Habit planning loop | "I need clarity right now" |
-| Activities | User-visible activities | Agent-curated short menu |
-| Rewards | Points wallet | Rule-based unlocks |
-| Onboarding | Conversational setup | Chat + quick chips |
-| Daily ritual | User asks for plan | Plan generated on first open |
-| Mobile UX | General responsive UI | Plan-first with chat access |
+| Onboarding | Short conversational setup | Better intent extraction from free text |
+| Planning | Rule-based activity selection | More context-aware sequencing |
+| Rewards | Conscious permissions with unlock rules | Better permission suggestions by user goal |
+| Dashboard | Companion view | Stronger empty states and demo guidance |
+| Validation | Unit and integration tests | Browser-level demo smoke test before Vercel |
 
-## Public demo recommendation
+## Risks
 
-For the first Vercel demo, it is acceptable to publish the current MVP if it is framed clearly as a hackathon/product demo.
-
-Before calling it a polished product, implement the next product direction above.
+- Conscious permissions need good copy or they can feel paternalistic.
+- The demo depends on Supabase configuration being correct.
+- Legacy DB columns for points still exist internally and should be cleaned in a later schema pass if the product direction stays stable.

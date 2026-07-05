@@ -17,7 +17,7 @@ export type HabitQuestServiceErrorCode =
   | 'invalid_input'
   | 'not_found'
   | 'conflict'
-  | 'insufficient_points'
+  | 'reward_locked'
   | 'persistence_error'
 
 export type HabitQuestServiceError = {
@@ -65,7 +65,6 @@ export type DailyPlanItemSummary = {
   id: string
   title: string
   durationMinutes: number | null
-  points: number
   position: number
   status: string
   rationale: string | null
@@ -109,9 +108,8 @@ export type CompletePlanItemInput = {
 export type CompletePlanItemData = {
   planItemId: string
   completionId: string
-  walletTransactionId: string
-  pointsAwarded: number
-  availablePoints: number
+  completedItemsCount: number
+  unlockedRewardsCount: number
   planStatus: string
 }
 
@@ -123,8 +121,8 @@ export type RedeemRewardInput = {
 export type RedeemRewardData = {
   rewardId: string
   rewardName: string
-  walletTransactionId: string
-  remainingPoints: number
+  rewardRedemptionId: string
+  unlockRuleLabel: string
 }
 
 export type TodaySummaryData = {
@@ -133,11 +131,9 @@ export type TodaySummaryData = {
   planDate: string
   planStatus: string | null
   agentSummary: string | null
-  availablePoints: number
-  completedPoints: number
-  redeemedPoints: number
   completedItemsCount: number
   pendingItemsCount: number
+  unlockedRewardsCount: number
   items: DailyPlanItemSummary[]
   recentCheckIn: {
     id: string
@@ -178,9 +174,23 @@ type ActivePlanRow = {
 type RewardRow = {
   id: string
   name: string
-  cost_points: number
   status: string
+  unlock_rule: RewardUnlockRule | null
 }
+
+export type RewardUnlockRule =
+  | {
+      type: 'min_completions'
+      count: number
+    }
+  | {
+      type: 'plan_complete'
+    }
+  | {
+      type: 'category_min'
+      category: string
+      count: number
+    }
 
 function ok<T>(data: T): HabitQuestServiceResult<T> {
   return {
@@ -229,26 +239,82 @@ function buildActivitySeeds(): ActivitySeed[] {
     description: activity.description,
     category: activity.category,
     duration_minutes: activity.duration,
-    points: activity.points,
+    points: activity.points ?? 10,
   }))
 }
 
 function buildRewardSeeds() {
-  return DEFAULT_ACTIVITIES.filter((activity) => activity.type === 'treat').map((activity) => ({
+  return DEFAULT_ACTIVITIES.filter((activity) => activity.type === 'treat').map((activity, index) => ({
     name: activity.name,
     description: activity.description,
     category: activity.category,
     cost_points: activity.points,
     duration_minutes: activity.duration ?? null,
+    unlock_rule:
+      index % 3 === 0
+        ? ({ type: 'plan_complete' } satisfies RewardUnlockRule)
+        : index % 3 === 1
+          ? ({ type: 'min_completions', count: 2 } satisfies RewardUnlockRule)
+          : ({ type: 'category_min', category: 'Movement', count: 1 } satisfies RewardUnlockRule),
   }))
 }
 
+function normalizeUnlockRule(rule: unknown): RewardUnlockRule {
+  if (rule && typeof rule === 'object' && 'type' in rule) {
+    const candidate = rule as Record<string, unknown>
+
+    if (candidate.type === 'plan_complete') return { type: 'plan_complete' }
+
+    if (candidate.type === 'category_min') {
+      return {
+        type: 'category_min',
+        category: typeof candidate.category === 'string' ? candidate.category : 'Movement',
+        count: typeof candidate.count === 'number' && candidate.count > 0 ? candidate.count : 1,
+      }
+    }
+
+    if (candidate.type === 'min_completions') {
+      return {
+        type: 'min_completions',
+        count: typeof candidate.count === 'number' && candidate.count > 0 ? candidate.count : 3,
+      }
+    }
+  }
+
+  return { type: 'min_completions', count: 3 }
+}
+
+export function formatUnlockRule(rule: RewardUnlockRule) {
+  if (rule.type === 'plan_complete') return 'Completa el plan de hoy'
+  if (rule.type === 'category_min') return `Completa ${rule.count} accion${rule.count > 1 ? 'es' : ''} de ${rule.category}`
+  return `Completa ${rule.count} accion${rule.count > 1 ? 'es' : ''} hoy`
+}
+
+function mapPlanItemSummary(item: {
+  id: string
+  title: string
+  duration_minutes: number | null
+  position: number
+  status: string
+  rationale: string | null
+}): DailyPlanItemSummary {
+  return {
+    id: item.id,
+    title: item.title,
+    durationMinutes: item.duration_minutes,
+    position: item.position,
+    status: item.status,
+    rationale: item.rationale,
+  }
+}
+
 export function selectActivitiesForDailyPlan<
-  T extends { category: string; points: number; duration_minutes: number | null; created_at?: string; name: string },
+  T extends { category: string; duration_minutes: number | null; created_at?: string; name: string },
 >(activities: T[], maxItems: number) {
   const sorted = [...activities].sort((left, right) => {
-    if (right.points !== left.points) return right.points - left.points
-    return (left.duration_minutes ?? Number.MAX_SAFE_INTEGER) - (right.duration_minutes ?? Number.MAX_SAFE_INTEGER)
+    const durationDelta = (left.duration_minutes ?? Number.MAX_SAFE_INTEGER) - (right.duration_minutes ?? Number.MAX_SAFE_INTEGER)
+    if (durationDelta !== 0) return durationDelta
+    return left.name.localeCompare(right.name)
   })
 
   const selected: T[] = []
@@ -335,7 +401,7 @@ function getCheckInCategoryPriority(intent: CheckInIntent, category: string) {
 }
 
 export function selectActivitiesForCheckInAdjustment<
-  T extends { id: string; name: string; category: string; duration_minutes: number | null; points: number },
+  T extends { id: string; name: string; category: string; duration_minutes: number | null },
 >(activities: T[], intent: CheckInIntent, maxItems: number) {
   const sorted = [...activities].sort((left, right) => {
     const categoryDelta = getCheckInCategoryPriority(intent, left.category) - getCheckInCategoryPriority(intent, right.category)
@@ -344,7 +410,6 @@ export function selectActivitiesForCheckInAdjustment<
     const durationDelta = (left.duration_minutes ?? Number.MAX_SAFE_INTEGER) - (right.duration_minutes ?? Number.MAX_SAFE_INTEGER)
     if (durationDelta !== 0) return durationDelta
 
-    if (left.points !== right.points) return left.points - right.points
     return left.name.localeCompare(right.name)
   })
 
@@ -576,6 +641,7 @@ export class HabitQuestDomainService {
         description: reward.description,
         category: reward.category,
         cost_points: reward.cost_points,
+        unlock_rule: reward.unlock_rule,
         duration_minutes: reward.duration_minutes,
         status: 'active',
       }))
@@ -601,6 +667,7 @@ export class HabitQuestDomainService {
         description: 'Recompensa personalizada capturada durante el onboarding conversacional.',
         category: 'Custom',
         cost_points: 20,
+        unlock_rule: { type: 'min_completions', count: 2 } satisfies RewardUnlockRule,
         duration_minutes: null,
         status: 'active',
       }))
@@ -716,7 +783,7 @@ export class HabitQuestDomainService {
     if (currentPlan && !input.forceRegenerate) {
       const { data: existingItems, error } = await client
         .from('daily_plan_items')
-        .select('id, title, duration_minutes, points, position, status, rationale')
+        .select('id, title, duration_minutes, position, status, rationale')
         .eq('profile_id', profile.id)
         .eq('daily_plan_id', currentPlan.id)
         .order('position', { ascending: true })
@@ -730,15 +797,7 @@ export class HabitQuestDomainService {
         planDate: currentPlan.plan_date,
         status: currentPlan.status,
         agentSummary: currentPlan.agent_summary,
-        items: (existingItems ?? []).map((item) => ({
-          id: item.id,
-          title: item.title,
-          durationMinutes: item.duration_minutes,
-          points: item.points,
-          position: item.position,
-          status: item.status,
-          rationale: item.rationale,
-        })),
+        items: (existingItems ?? []).map(mapPlanItemSummary),
       })
     }
 
@@ -802,7 +861,7 @@ export class HabitQuestDomainService {
     const { data: createdItems, error: itemsError } = await client
       .from('daily_plan_items')
       .insert(itemsToInsert)
-      .select('id, title, duration_minutes, points, position, status, rationale')
+      .select('id, title, duration_minutes, position, status, rationale')
       .order('position', { ascending: true })
 
     if (itemsError) {
@@ -814,15 +873,7 @@ export class HabitQuestDomainService {
       planDate,
       status: 'active',
       agentSummary,
-      items: (createdItems ?? []).map((item) => ({
-        id: item.id,
-        title: item.title,
-        durationMinutes: item.duration_minutes,
-        points: item.points,
-        position: item.position,
-        status: item.status,
-        rationale: item.rationale,
-      })),
+      items: (createdItems ?? []).map(mapPlanItemSummary),
     })
   }
 
@@ -955,7 +1006,7 @@ export class HabitQuestDomainService {
           const { data: insertedItems, error: insertItemsError } = await client
             .from('daily_plan_items')
             .insert(itemsToInsert)
-            .select('id, title, duration_minutes, points, position, status, rationale')
+            .select('id, title, duration_minutes, position, status, rationale')
             .order('position', { ascending: true })
 
           if (insertItemsError) {
@@ -964,15 +1015,7 @@ export class HabitQuestDomainService {
 
           adaptationApplied = true
           adaptationSummary = buildAdaptationSummary(resolvedIntent)
-          adaptedPlanItems = (insertedItems ?? []).map((item) => ({
-            id: item.id,
-            title: item.title,
-            durationMinutes: item.duration_minutes,
-            points: item.points,
-            position: item.position,
-            status: item.status,
-            rationale: item.rationale,
-          }))
+          adaptedPlanItems = (insertedItems ?? []).map(mapPlanItemSummary)
 
           const { error: updatePlanError } = await client
             .from('daily_plans')
@@ -1006,6 +1049,69 @@ export class HabitQuestDomainService {
     })
   }
 
+  private async countUnlockedRewards(profileId: string, planId: string | null) {
+    const client = await this.createClient()
+    const { data: rewards, error } = await client
+      .from('rewards')
+      .select('id, name, status, unlock_rule')
+      .eq('profile_id', profileId)
+      .eq('status', 'active')
+
+    if (error) {
+      return fail<number>('persistence_error', `No pude leer permisos conscientes: ${error.message}`)
+    }
+
+    let unlockedCount = 0
+    for (const reward of rewards ?? []) {
+      const eligibility = await this.isRewardUnlocked(profileId, planId, normalizeUnlockRule(reward.unlock_rule))
+      if (!eligibility.ok) return eligibility
+      if (eligibility.data) unlockedCount += 1
+    }
+
+    return ok(unlockedCount)
+  }
+
+  private async isRewardUnlocked(profileId: string, planId: string | null, rule: RewardUnlockRule) {
+    const client = await this.createClient()
+
+    if (!planId) {
+      return ok(false)
+    }
+
+    if (rule.type === 'plan_complete') {
+      const { data, error } = await client
+        .from('daily_plan_items')
+        .select('id')
+        .eq('profile_id', profileId)
+        .eq('daily_plan_id', planId)
+        .eq('status', 'pending')
+
+      if (error) return fail<boolean>('persistence_error', `No pude evaluar el plan: ${error.message}`)
+      return ok((data ?? []).length === 0)
+    }
+
+    let query = client
+      .from('daily_plan_items')
+      .select('id, user_activities!daily_plan_items_user_activity_id_fkey(category)')
+      .eq('profile_id', profileId)
+      .eq('daily_plan_id', planId)
+      .eq('status', 'completed')
+
+    const { data, error } = await query
+    if (error) return fail<boolean>('persistence_error', `No pude evaluar acciones completadas: ${error.message}`)
+
+    if (rule.type === 'category_min') {
+      const completedInCategory = (data ?? []).filter((item) => {
+        const activity = item.user_activities as { category?: string } | null
+        return activity?.category?.toLowerCase() === rule.category.toLowerCase()
+      }).length
+
+      return ok(completedInCategory >= rule.count)
+    }
+
+    return ok((data ?? []).length >= rule.count)
+  }
+
   async completePlanItem(input: CompletePlanItemInput): Promise<HabitQuestServiceResult<CompletePlanItemData>> {
     const authResult = await this.requireProfile()
     if (!authResult.ok) return authResult
@@ -1015,7 +1121,7 @@ export class HabitQuestDomainService {
 
     const { data: item, error: itemError } = await client
       .from('daily_plan_items')
-      .select('id, daily_plan_id, user_activity_id, title, points, status')
+      .select('id, daily_plan_id, user_activity_id, title, status')
       .eq('profile_id', profile.id)
       .eq('id', input.planItemId)
       .maybeSingle()
@@ -1025,7 +1131,7 @@ export class HabitQuestDomainService {
     }
 
     if (!item) {
-      return fail('not_found', 'No encontré ese item del plan.')
+      return fail('not_found', 'No encontre ese item del plan.')
     }
 
     if (item.status === 'completed') {
@@ -1055,30 +1161,14 @@ export class HabitQuestDomainService {
         user_activity_id: item.user_activity_id,
         source: input.source ?? 'web',
         duration_minutes: input.durationMinutes ?? null,
-        points_awarded: item.points,
+        points_awarded: 0,
         note: input.note ?? null,
       })
       .select('id')
       .single()
 
     if (completionError || !completion) {
-      return fail('persistence_error', `No pude registrar la completion: ${completionError?.message ?? 'sin respuesta'}`)
-    }
-
-    const { data: walletTransaction, error: walletError } = await client
-      .from('wallet_transactions')
-      .insert({
-        profile_id: profile.id,
-        type: 'earn',
-        points: item.points,
-        reason: `Completion: ${item.title}`,
-        completion_id: completion.id,
-      })
-      .select('id')
-      .single()
-
-    if (walletError || !walletTransaction) {
-      return fail('persistence_error', `No pude registrar los puntos ganados: ${walletError?.message ?? 'sin respuesta'}`)
+      return fail('persistence_error', `No pude registrar la accion completada: ${completionError?.message ?? 'sin respuesta'}`)
     }
 
     const { data: pendingItems, error: pendingError } = await client
@@ -1096,9 +1186,7 @@ export class HabitQuestDomainService {
 
     const { error: planUpdateError } = await client
       .from('daily_plans')
-      .update({
-        status: planStatus,
-      })
+      .update({ status: planStatus })
       .eq('profile_id', profile.id)
       .eq('id', item.daily_plan_id)
 
@@ -1106,15 +1194,25 @@ export class HabitQuestDomainService {
       return fail('persistence_error', `No pude actualizar el estado del plan: ${planUpdateError.message}`)
     }
 
-    const walletResult = await this.getWalletSnapshot(profile.id)
-    if (!walletResult.ok) return walletResult
+    const { data: completedItems, error: completedError } = await client
+      .from('daily_plan_items')
+      .select('id')
+      .eq('profile_id', profile.id)
+      .eq('daily_plan_id', item.daily_plan_id)
+      .eq('status', 'completed')
+
+    if (completedError) {
+      return fail('persistence_error', `No pude contar acciones completadas: ${completedError.message}`)
+    }
+
+    const unlockedRewardsResult = await this.countUnlockedRewards(profile.id, item.daily_plan_id)
+    if (!unlockedRewardsResult.ok) return unlockedRewardsResult
 
     return ok({
       planItemId: item.id,
       completionId: completion.id,
-      walletTransactionId: walletTransaction.id,
-      pointsAwarded: item.points,
-      availablePoints: walletResult.data.availablePoints,
+      completedItemsCount: completedItems?.length ?? 0,
+      unlockedRewardsCount: unlockedRewardsResult.data,
       planStatus,
     })
   }
@@ -1128,7 +1226,7 @@ export class HabitQuestDomainService {
 
     const { data: reward, error: rewardError } = await client
       .from('rewards')
-      .select('id, name, cost_points, status')
+      .select('id, name, status, unlock_rule')
       .eq('profile_id', profile.id)
       .eq('id', input.rewardId)
       .maybeSingle()
@@ -1138,41 +1236,44 @@ export class HabitQuestDomainService {
     }
 
     if (!reward) {
-      return fail('not_found', 'No encontré esa recompensa.')
+      return fail('not_found', 'No encontre esa recompensa.')
     }
 
     if (reward.status !== 'active') {
-      return fail('conflict', 'La recompensa no está activa.')
+      return fail('conflict', 'La recompensa no esta activa.')
     }
 
-    const walletResult = await this.getWalletSnapshot(profile.id)
-    if (!walletResult.ok) return walletResult
+    const rule = normalizeUnlockRule(reward.unlock_rule)
+    const todaySummary = await this.getTodaySummary()
+    if (!todaySummary.ok) return todaySummary
 
-    if (walletResult.data.availablePoints < reward.cost_points) {
-      return fail('insufficient_points', 'No te alcanzan los puntos para canjear esta recompensa.')
+    const isUnlocked = await this.isRewardUnlocked(profile.id, todaySummary.data.planId, rule)
+    if (!isUnlocked.ok) return isUnlocked
+
+    if (!isUnlocked.data) {
+      return fail('reward_locked', `Todavia no esta desbloqueada. Regla: ${formatUnlockRule(rule)}.`)
     }
 
-    const { data: walletTransaction, error: walletError } = await client
-      .from('wallet_transactions')
+    const { data: redemption, error: redemptionError } = await client
+      .from('reward_redemptions')
       .insert({
         profile_id: profile.id,
-        type: 'redeem',
-        points: reward.cost_points,
-        reason: input.note?.trim() || `Reward redeemed: ${reward.name}`,
         reward_id: reward.id,
+        daily_plan_id: todaySummary.data.planId,
+        note: input.note?.trim() || `Permiso consciente usado: ${reward.name}`,
       })
       .select('id')
       .single()
 
-    if (walletError || !walletTransaction) {
-      return fail('persistence_error', `No pude registrar el canje: ${walletError?.message ?? 'sin respuesta'}`)
+    if (redemptionError || !redemption) {
+      return fail('persistence_error', `No pude registrar el permiso consciente: ${redemptionError?.message ?? 'sin respuesta'}`)
     }
 
     return ok({
       rewardId: reward.id,
       rewardName: reward.name,
-      walletTransactionId: walletTransaction.id,
-      remainingPoints: walletResult.data.availablePoints - reward.cost_points,
+      rewardRedemptionId: redemption.id,
+      unlockRuleLabel: formatUnlockRule(rule),
     })
   }
 
@@ -1201,7 +1302,7 @@ export class HabitQuestDomainService {
     const { data: items, error: itemsError } = currentPlan
       ? await client
           .from('daily_plan_items')
-          .select('id, title, duration_minutes, points, position, status, rationale')
+          .select('id, title, duration_minutes, position, status, rationale')
           .eq('profile_id', profile.id)
           .eq('daily_plan_id', currentPlan.id)
           .order('position', { ascending: true })
@@ -1222,18 +1323,9 @@ export class HabitQuestDomainService {
       return fail('persistence_error', `No pude leer el último check-in: ${checkInError.message}`)
     }
 
-    const walletResult = await this.getWalletSnapshot(profile.id)
-    if (!walletResult.ok) return walletResult
-
-    const mappedItems = (items ?? []).map((item) => ({
-      id: item.id,
-      title: item.title,
-      durationMinutes: item.duration_minutes,
-      points: item.points,
-      position: item.position,
-      status: item.status,
-      rationale: item.rationale,
-    }))
+    const mappedItems = (items ?? []).map(mapPlanItemSummary)
+    const unlockedRewardsResult = await this.countUnlockedRewards(profile.id, currentPlan?.id ?? null)
+    if (!unlockedRewardsResult.ok) return unlockedRewardsResult
 
     return ok({
       profileId: profile.id,
@@ -1241,11 +1333,9 @@ export class HabitQuestDomainService {
       planDate,
       planStatus: currentPlan?.status ?? null,
       agentSummary: currentPlan?.agent_summary ?? null,
-      availablePoints: walletResult.data.availablePoints,
-      completedPoints: walletResult.data.completedPoints,
-      redeemedPoints: walletResult.data.redeemedPoints,
       completedItemsCount: mappedItems.filter((item) => item.status === 'completed').length,
       pendingItemsCount: mappedItems.filter((item) => item.status === 'pending').length,
+      unlockedRewardsCount: unlockedRewardsResult.data,
       items: mappedItems,
       recentCheckIn: checkIns?.[0]
         ? {

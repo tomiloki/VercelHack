@@ -170,7 +170,7 @@ export function ChatPanel({ displayName }: ChatPanelProps) {
 
           {error ? (
             <p className="mt-2 px-2 text-sm text-destructive">
-              Hubo un error al hablar con el coach. Probá de nuevo.
+              Hubo un error al hablar con el coach. Proba de nuevo.
             </p>
           ) : null}
         </div>
@@ -179,7 +179,7 @@ export function ChatPanel({ displayName }: ChatPanelProps) {
           <Card className="rounded-3xl border-border/80 p-4">
             <p className="text-sm font-medium text-foreground">Prompts sugeridos</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Atajos para probar rápido el flujo del coach.
+              Atajos para probar rapido el flujo del coach.
             </p>
             <div className="mt-4 space-y-2">
               {SUGGESTED_PROMPTS.map((suggestion) => (
@@ -196,11 +196,11 @@ export function ChatPanel({ displayName }: ChatPanelProps) {
           </Card>
 
           <Card className="rounded-3xl border-border/80 p-4">
-            <p className="text-sm font-medium text-foreground">¿Para qué sirve el chat?</p>
+            <p className="text-sm font-medium text-foreground">Para que sirve el chat?</p>
             <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-              <li>• Pedile un plan para el día</li>
-              <li>• Contale cómo te sentís y adaptá el plan</li>
-              <li>• Marcá actividades completas y canjeá recompensas</li>
+              <li>- Pedile un plan para el dia</li>
+              <li>- Contale como te sentis y adapta el plan</li>
+              <li>- Marca acciones completas y revisa permisos conscientes</li>
             </ul>
           </Card>
         </div>

@@ -11,7 +11,6 @@ import {
   Gift,
   HeartPulse,
   Leaf,
-  Lock,
   Moon,
   Play,
   Smartphone,
@@ -23,7 +22,6 @@ import {
 interface ActivityCardProps {
   activity: Activity
   completedCount?: number
-  availablePoints?: number
 }
 
 function ActivityIcon({ activity }: { activity: Activity }) {
@@ -43,9 +41,9 @@ function ActivityIcon({ activity }: { activity: Activity }) {
   return <Leaf className={className} />
 }
 
-export function ActivityCard({ activity, completedCount = 0, availablePoints = 0 }: ActivityCardProps) {
+export function ActivityCard({ activity, completedCount = 0 }: ActivityCardProps) {
   const isPositive = activity.type === 'positive'
-  const canUse = isPositive || availablePoints >= activity.points
+  const canUse = true
 
   return (
     <motion.div whileHover={{ y: canUse ? -3 : 0 }}>
@@ -82,7 +80,7 @@ export function ActivityCard({ activity, completedCount = 0, availablePoints = 0
             <div className="mt-1 flex flex-wrap items-center gap-3">
               <span className={cn('flex items-center gap-1 text-sm font-semibold', isPositive ? 'text-positive' : 'text-treat')}>
                 {isPositive ? <Zap className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
-                {isPositive ? '+' : '-'}{activity.points} pts
+                {isPositive ? 'Acción sugerida' : 'Permiso consciente'}
               </span>
 
               {activity.duration && (
@@ -94,14 +92,12 @@ export function ActivityCard({ activity, completedCount = 0, availablePoints = 0
             </div>
 
             {activity.description && <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{activity.description}</p>}
+            {!isPositive && activity.unlockRuleLabel && (
+              <p className="mt-2 rounded-xl bg-treat/10 px-2 py-1 text-xs font-medium text-treat">
+                {activity.unlockRuleLabel}
+              </p>
+            )}
           </div>
-
-          {!isPositive && !canUse && (
-            <div className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">
-              <Lock className="h-3.5 w-3.5" />
-              {activity.points - availablePoints} pts
-            </div>
-          )}
         </div>
       </Card>
     </motion.div>
