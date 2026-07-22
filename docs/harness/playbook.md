@@ -10,8 +10,10 @@ Living standards the harness follows and updates at each block's retro. Append; 
 - Subagent models: sonnet for standard tasks, opus for complex ones. Never haiku, never fable.
 - Reports are calibrated for phone monitoring: a scannable RESUMEN and a deeper TÉCNICO;
   "REQUIERE TU DECISIÓN" only appears when there is actually a decision.
-- Human-in-the-loop is checkpoint two-way over Telegram: send + `wait` for a reply; never
-  guess past a decision or a blocker.
+- Human-in-the-loop is checkpoint two-way over Telegram: send + `wait` for a reply.
+  - When the dev replies, ACK immediately (`say "entendido: ..."`) so they know it landed.
+  - Non-blocker checkpoints are SOFT: if no reply within the wait window, continue anyway.
+  - Only a real BLOCKER hard-stops until the dev decides — never guess past a blocker.
 
 ## Retros
 <!-- Each block appends: date · block · what worked · what to change · escalations count -->

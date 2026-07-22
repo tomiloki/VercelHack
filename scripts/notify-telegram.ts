@@ -7,7 +7,7 @@ import {
   composeBlockerAlert,
 } from '../lib/harness/telegram-notifier'
 
-const USAGE = 'uso: tsx scripts/notify-telegram.ts <pr|blocker|wait> [payload.json | sinceUpdateId]'
+const USAGE = 'uso: tsx scripts/notify-telegram.ts <pr|blocker|wait|say> [payload.json | sinceUpdateId | texto]'
 
 function loadEnv() {
   try {
@@ -61,6 +61,7 @@ async function main() {
   if (mode === 'pr') return send(composePrSummary(loadPayload(arg)))
   if (mode === 'blocker') return send(composeBlockerAlert(loadPayload(arg)))
   if (mode === 'wait') return waitForDeveloperReply(arg ? Number(arg) : undefined)
+  if (mode === 'say') return send((arg ?? readFileSync(0, 'utf8')).trim())
   console.error(USAGE)
   process.exit(1)
 }
