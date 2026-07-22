@@ -118,16 +118,30 @@ test('waitForReply returns the matching message from the developer chat and sets
     }
   }
   const r = await waitForReply({ token: 't', chatId: '7155021629' }, { sinceUpdateId: 40, fetchImpl: fakeFetch as any })
-  assert.deepEqual(r, { text: 'seguí', updateId: 42 })
+  assert.deepEqual(r, { reply: { text: 'seguí', updateId: 42 }, lastUpdateId: 42 })
   assert.match(capturedUrl, /offset=41/)
   assert.match(capturedUrl, /timeout=30/)
 })
 
-test('waitForReply returns null when no message from the developer chat is present', async () => {
+test('waitForReply reports no reply but drains the offset past non-matching updates', async () => {
+  // A sticker/photo/stray update from any chat must advance lastUpdateId so the caller
+  // does not re-fetch it forever (the checkpoint-two-way busy-spin bug).
   const fakeFetch = async () => ({
     ok: true,
-    json: async () => ({ ok: true, result: [{ update_id: 5, message: { chat: { id: 111 }, text: 'ajeno' } }] }),
+    json: async () => ({
+      ok: true,
+      result: [
+        { update_id: 5, message: { chat: { id: 111 }, text: 'ajeno' } },
+        { update_id: 6, message: { chat: { id: 7155021629 }, sticker: {} } },
+      ],
+    }),
   })
-  const r = await waitForReply({ token: 't', chatId: '7155021629' }, { fetchImpl: fakeFetch as any })
-  assert.equal(r, null)
+  const r = await waitForReply({ token: 't', chatId: '7155021629' }, { sinceUpdateId: 4, fetchImpl: fakeFetch as any })
+  assert.deepEqual(r, { reply: null, lastUpdateId: 6 })
+})
+
+test('waitForReply keeps the incoming offset when the poll returns nothing', async () => {
+  const fakeFetch = async () => ({ ok: true, json: async () => ({ ok: true, result: [] }) })
+  const r = await waitForReply({ token: 't', chatId: '7155021629' }, { sinceUpdateId: 9, fetchImpl: fakeFetch as any })
+  assert.deepEqual(r, { reply: null, lastUpdateId: 9 })
 })

@@ -133,10 +133,19 @@ export async function sendReport(
 // this (advancing sinceUpdateId) until it gets a non-null reply — that is the
 // checkpoint-based two-way: the harness only polls while waiting at a checkpoint,
 // never as a persistent listener.
+export type WaitForReplyResult = {
+  reply: { text: string; updateId: number } | null
+  // Highest update_id seen this poll (or the incoming sinceUpdateId if none). The
+  // caller passes it back as sinceUpdateId so non-matching updates (stickers, photos,
+  // stray events) are drained instead of re-fetched forever — otherwise a fixed offset
+  // makes getUpdates return the same queued update instantly and burns the budget.
+  lastUpdateId: number | null
+}
+
 export async function waitForReply(
   env: ReportEnv,
   opts: { sinceUpdateId?: number; timeoutSec?: number; fetchImpl?: FetchLike } = {},
-): Promise<{ text: string; updateId: number } | null> {
+): Promise<WaitForReplyResult> {
   const timeoutSec = opts.timeoutSec ?? 30
   const fetchImpl = opts.fetchImpl ?? (fetch as unknown as FetchLike)
   const params = new URLSearchParams({ timeout: String(timeoutSec) })
@@ -144,13 +153,15 @@ export async function waitForReply(
 
   const res = await fetchImpl(`https://api.telegram.org/bot${env.token}/getUpdates?${params.toString()}`)
   const data = await res.json()
-  if (!data.ok) return null
+  if (!data.ok) return { reply: null, lastUpdateId: opts.sinceUpdateId ?? null }
 
+  let lastUpdateId = opts.sinceUpdateId ?? null
   for (const update of data.result ?? []) {
+    lastUpdateId = update.update_id
     const message = update.message ?? update.edited_message
     if (message && String(message.chat?.id) === env.chatId && typeof message.text === 'string') {
-      return { text: message.text, updateId: update.update_id }
+      return { reply: { text: message.text, updateId: update.update_id }, lastUpdateId: update.update_id }
     }
   }
-  return null
+  return { reply: null, lastUpdateId }
 }

@@ -42,13 +42,15 @@ async function send(text: string) {
 async function waitForDeveloperReply(sinceUpdateId?: number) {
   const env = loadEnv()
   const maxPolls = 18 // ~9 min of long-polling
-  // Keep the same offset window across polls until a reply arrives.
+  let cursor = sinceUpdateId
   for (let i = 0; i < maxPolls; i++) {
-    const reply = await waitForReply(env, { sinceUpdateId, timeoutSec: 30 })
+    const { reply, lastUpdateId } = await waitForReply(env, { sinceUpdateId: cursor, timeoutSec: 30 })
     if (reply) {
       console.log(JSON.stringify(reply))
       return
     }
+    // Drain non-matching updates so the next poll long-waits for genuinely new ones.
+    if (lastUpdateId != null) cursor = lastUpdateId
   }
   console.error('sin respuesta en la ventana de espera')
   process.exit(2)
