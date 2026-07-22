@@ -5,10 +5,12 @@ export interface Activity {
   name: string
   icon: string
   type: ActivityType
-  points: number
+  points?: number
   duration?: number
   category: string
   description?: string
+  unlockRuleLabel?: string | null
+  isUnlocked?: boolean
 }
 
 export interface CompletedActivity {

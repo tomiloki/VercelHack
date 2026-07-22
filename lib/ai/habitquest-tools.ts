@@ -17,7 +17,6 @@ const planItemSchema = z.object({
   id: z.string(),
   title: z.string(),
   durationMinutes: z.number().int().nullable(),
-  points: z.number().int(),
   position: z.number().int(),
   status: z.string(),
   rationale: z.string().nullable(),
@@ -61,17 +60,16 @@ const logCheckInOutputSchema = summaryBaseSchema.extend({
 const completePlanItemOutputSchema = summaryBaseSchema.extend({
   planItemId: z.string().nullable(),
   completionId: z.string().nullable(),
-  walletTransactionId: z.string().nullable(),
-  pointsAwarded: z.number().int().nullable(),
-  availablePoints: z.number().int().nullable(),
+  completedItemsCount: z.number().int().nullable(),
+  unlockedRewardsCount: z.number().int().nullable(),
   planStatus: z.string().nullable(),
 })
 
 const redeemRewardOutputSchema = summaryBaseSchema.extend({
   rewardId: z.string().nullable(),
   rewardName: z.string().nullable(),
-  walletTransactionId: z.string().nullable(),
-  remainingPoints: z.number().int().nullable(),
+  rewardRedemptionId: z.string().nullable(),
+  unlockRuleLabel: z.string().nullable(),
 })
 
 const getTodaySummaryOutputSchema = summaryBaseSchema.extend({
@@ -80,11 +78,9 @@ const getTodaySummaryOutputSchema = summaryBaseSchema.extend({
   planDate: z.string().nullable(),
   planStatus: z.string().nullable(),
   agentSummary: z.string().nullable(),
-  availablePoints: z.number().int().nullable(),
-  completedPoints: z.number().int().nullable(),
-  redeemedPoints: z.number().int().nullable(),
   completedItemsCount: z.number().int().nullable(),
   pendingItemsCount: z.number().int().nullable(),
+  unlockedRewardsCount: z.number().int().nullable(),
   items: z.array(planItemSchema),
   recentCheckIn: z
     .object({
@@ -236,7 +232,7 @@ export function createHabitQuestTools({ service = createHabitQuestDomainService(
       },
     }),
     completePlanItem: tool({
-      description: 'Mark a daily plan item as completed, persist the completion, and award points in the HabitQuest wallet.',
+      description: 'Mark a daily plan item as completed and report how many conscious rewards are now unlocked.',
       inputSchema: z.object({
         planItemId: z.string().uuid(),
         durationMinutes: z.number().int().positive().nullable().optional(),
@@ -253,23 +249,21 @@ export function createHabitQuestTools({ service = createHabitQuestDomainService(
               error: null,
               planItemId: result.data.planItemId,
               completionId: result.data.completionId,
-              walletTransactionId: result.data.walletTransactionId,
-              pointsAwarded: result.data.pointsAwarded,
-              availablePoints: result.data.availablePoints,
+              completedItemsCount: result.data.completedItemsCount,
+              unlockedRewardsCount: result.data.unlockedRewardsCount,
               planStatus: result.data.planStatus,
             }
           : withError(result.error, {
               planItemId: null,
               completionId: null,
-              walletTransactionId: null,
-              pointsAwarded: null,
-              availablePoints: null,
+              completedItemsCount: null,
+              unlockedRewardsCount: null,
               planStatus: null,
             })
       },
     }),
     redeemReward: tool({
-      description: 'Redeem an active reward for the authenticated HabitQuest profile if enough points are available.',
+      description: 'Use a conscious reward permission if its unlock rule is satisfied for today.',
       inputSchema: z.object({
         rewardId: z.string().uuid(),
         note: z.string().trim().min(1).nullable().optional(),
@@ -284,19 +278,19 @@ export function createHabitQuestTools({ service = createHabitQuestDomainService(
               error: null,
               rewardId: result.data.rewardId,
               rewardName: result.data.rewardName,
-              walletTransactionId: result.data.walletTransactionId,
-              remainingPoints: result.data.remainingPoints,
+              rewardRedemptionId: result.data.rewardRedemptionId,
+              unlockRuleLabel: result.data.unlockRuleLabel,
             }
           : withError(result.error, {
               rewardId: null,
               rewardName: null,
-              walletTransactionId: null,
-              remainingPoints: null,
+              rewardRedemptionId: null,
+              unlockRuleLabel: null,
             })
       },
     }),
     getTodaySummary: tool({
-      description: 'Read the authenticated user’s current plan, wallet state, and latest check-in summary for today.',
+      description: 'Read the authenticated user’s current plan, progress, unlocked rewards, and latest check-in summary for today.',
       inputSchema: z.object({
         date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
       }),
@@ -313,11 +307,9 @@ export function createHabitQuestTools({ service = createHabitQuestDomainService(
               planDate: result.data.planDate,
               planStatus: result.data.planStatus,
               agentSummary: result.data.agentSummary,
-              availablePoints: result.data.availablePoints,
-              completedPoints: result.data.completedPoints,
-              redeemedPoints: result.data.redeemedPoints,
               completedItemsCount: result.data.completedItemsCount,
               pendingItemsCount: result.data.pendingItemsCount,
+              unlockedRewardsCount: result.data.unlockedRewardsCount,
               items: result.data.items,
               recentCheckIn: result.data.recentCheckIn,
             }
@@ -327,11 +319,9 @@ export function createHabitQuestTools({ service = createHabitQuestDomainService(
               planDate: null,
               planStatus: null,
               agentSummary: null,
-              availablePoints: null,
-              completedPoints: null,
-              redeemedPoints: null,
               completedItemsCount: null,
               pendingItemsCount: null,
+              unlockedRewardsCount: null,
               items: [],
               recentCheckIn: null,
             })

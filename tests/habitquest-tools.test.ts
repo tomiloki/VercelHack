@@ -16,6 +16,7 @@ type MockState = {
   check_ins: Array<Record<string, any>>
   completions: Array<Record<string, any>>
   rewards: Array<Record<string, any>>
+  reward_redemptions: Array<Record<string, any>>
   wallet_transactions: Array<Record<string, any>>
 }
 
@@ -241,9 +242,8 @@ test('domain toolset exposes every required planning and tracking tool', () => {
         data: {
           planItemId: 'item-1',
           completionId: 'completion-1',
-          walletTransactionId: 'wallet-1',
-          pointsAwarded: 20,
-          availablePoints: 20,
+          completedItemsCount: 1,
+          unlockedRewardsCount: 1,
           planStatus: 'active',
         },
       }),
@@ -252,8 +252,8 @@ test('domain toolset exposes every required planning and tracking tool', () => {
         data: {
           rewardId: 'reward-1',
           rewardName: 'Gaming session',
-          walletTransactionId: 'wallet-2',
-          remainingPoints: 5,
+          rewardRedemptionId: 'redemption-1',
+          unlockRuleLabel: 'Completa 2 acciones hoy',
         },
       }),
       getTodaySummary: async () => ({
@@ -264,11 +264,9 @@ test('domain toolset exposes every required planning and tracking tool', () => {
           planDate: '2026-05-03',
           planStatus: 'active',
           agentSummary: 'Plan chico.',
-          availablePoints: 20,
-          completedPoints: 40,
-          redeemedPoints: 20,
           completedItemsCount: 1,
           pendingItemsCount: 2,
+          unlockedRewardsCount: 1,
           items: [],
           recentCheckIn: null,
         },
@@ -321,7 +319,6 @@ test('logCheckIn tool exposes adaptation details from the domain service', async
               id: 'item-1',
               title: 'Tomar agua',
               durationMinutes: 1,
-              points: 5,
               position: 1,
               status: 'pending',
               rationale: 'Adaptada por energía baja: Estoy cansado.',
@@ -344,7 +341,7 @@ test('logCheckIn tool exposes adaptation details from the domain service', async
     },
   })
 
-  const execute = (tools.logCheckIn as { execute: (input: { message: string }) => Promise<unknown> }).execute
+  const execute = (tools.logCheckIn as unknown as { execute: (input: { message: string }) => Promise<unknown> }).execute
   const result = (await execute({ message: 'Estoy cansado.' })) as {
     ok: boolean
     adaptationApplied: boolean
@@ -376,8 +373,8 @@ test('redeemReward tool returns a clear structured error from the domain service
       redeemReward: async () => ({
         ok: false,
         error: {
-          code: 'insufficient_points',
-          message: 'No te alcanzan los puntos para canjear esta recompensa.',
+          code: 'reward_locked',
+          message: 'Todavia no esta desbloqueada. Regla: Completa 2 acciones hoy.',
         },
       }),
       getTodaySummary: async () => {
@@ -389,16 +386,16 @@ test('redeemReward tool returns a clear structured error from the domain service
     },
   })
 
-  const execute = (tools.redeemReward as { execute: (input: { rewardId: string }) => Promise<unknown> }).execute
+  const execute = (tools.redeemReward as unknown as { execute: (input: { rewardId: string }) => Promise<unknown> }).execute
   const result = (await execute({ rewardId: '550e8400-e29b-41d4-a716-446655440000' })) as {
     ok: boolean
     error: { code: string; message: string } | null
-    remainingPoints: number | null
+    rewardRedemptionId: string | null
   }
 
   assert.equal(result.ok, false)
-  assert.equal(result.error?.code, 'insufficient_points')
-  assert.equal(result.remainingPoints, null)
+  assert.equal(result.error?.code, 'reward_locked')
+  assert.equal(result.rewardRedemptionId, null)
 })
 
 test('detectCheckInIntent recognizes fatigue and replan signals from the user context', () => {
@@ -434,7 +431,7 @@ test('daily plan selection spreads categories before repeating', () => {
 
   assert.deepEqual(
     selected.map((item) => item.name),
-    ['Meditate', 'Walk', 'Read'],
+    ['Meditate', 'Stretch', 'Read'],
   )
 })
 
@@ -556,7 +553,16 @@ test('logCheckIn stores the detected intent and adapts pending items without del
     ],
     check_ins: [],
     completions: [],
-    rewards: [],
+    rewards: [
+      {
+        id: 'reward-1',
+        profile_id: 'profile-1',
+        name: 'Coffee break',
+        status: 'active',
+        unlock_rule: { type: 'min_completions', count: 1 },
+      },
+    ],
+    reward_redemptions: [],
     wallet_transactions: [],
   }
 
@@ -601,7 +607,7 @@ test('logCheckIn stores the detected intent and adapts pending items without del
   assert.equal(state.daily_plan_items.length, 5)
 })
 
-test('completePlanItem creates an earn wallet transaction and returns updated available points', async () => {
+test('completePlanItem records completion and returns unlocked conscious permissions', async () => {
   const state: MockState = {
     daily_plans: [
       {
@@ -630,7 +636,16 @@ test('completePlanItem creates an earn wallet transaction and returns updated av
     user_activities: [],
     check_ins: [],
     completions: [],
-    rewards: [],
+    rewards: [
+      {
+        id: 'reward-1',
+        profile_id: 'profile-1',
+        name: 'Coffee break',
+        status: 'active',
+        unlock_rule: { type: 'min_completions', count: 1 },
+      },
+    ],
+    reward_redemptions: [],
     wallet_transactions: [
       {
         id: 'wallet-0',
@@ -665,19 +680,39 @@ test('completePlanItem creates an earn wallet transaction and returns updated av
   assert.equal(result.ok, true)
   if (!result.ok) return
 
-  assert.equal(result.data.pointsAwarded, 20)
-  assert.equal(result.data.availablePoints, 30)
+  assert.equal(result.data.completedItemsCount, 1)
+  assert.equal(result.data.unlockedRewardsCount, 1)
   assert.equal(state.completions.length, 1)
-  assert.equal(state.wallet_transactions.length, 2)
-  assert.equal(state.wallet_transactions[1]?.type, 'earn')
-  assert.equal(state.wallet_transactions[1]?.points, 20)
+  assert.equal(state.wallet_transactions.length, 1)
   assert.equal(state.daily_plan_items[0]?.status, 'completed')
 })
 
-test('redeemReward creates a redeem wallet transaction and returns remaining points', async () => {
+test('redeemReward records an unlocked conscious permission', async () => {
   const state: MockState = {
-    daily_plans: [],
-    daily_plan_items: [],
+    daily_plans: [
+      {
+        id: 'plan-1',
+        profile_id: 'profile-1',
+        plan_date: new Date().toISOString().split('T')[0],
+        status: 'active',
+        agent_summary: 'Plan original',
+        created_from: 'manual',
+        created_at: '2026-05-04T08:00:00.000Z',
+      },
+    ],
+    daily_plan_items: [
+      {
+        id: 'item-1',
+        profile_id: 'profile-1',
+        daily_plan_id: 'plan-1',
+        user_activity_id: 'activity-1',
+        title: 'Caminar',
+        duration_minutes: 15,
+        position: 1,
+        status: 'completed',
+        rationale: 'Plan original.',
+      },
+    ],
     user_activities: [],
     check_ins: [],
     completions: [],
@@ -688,8 +723,10 @@ test('redeemReward creates a redeem wallet transaction and returns remaining poi
         name: 'Gaming session',
         cost_points: 25,
         status: 'active',
+        unlock_rule: { type: 'min_completions', count: 1 },
       },
     ],
+    reward_redemptions: [],
     wallet_transactions: [
       {
         id: 'wallet-1',
@@ -725,10 +762,10 @@ test('redeemReward creates a redeem wallet transaction and returns remaining poi
   if (!result.ok) return
 
   assert.equal(result.data.rewardName, 'Gaming session')
-  assert.equal(result.data.remainingPoints, 15)
-  assert.equal(state.wallet_transactions.length, 2)
-  assert.equal(state.wallet_transactions[1]?.type, 'redeem')
-  assert.equal(state.wallet_transactions[1]?.points, 25)
+  assert.equal(result.data.unlockRuleLabel, 'Completa 1 accion hoy')
+  assert.equal(state.reward_redemptions.length, 1)
+  assert.equal(state.reward_redemptions[0]?.reward_id, 'reward-1')
+  assert.equal(state.wallet_transactions.length, 1)
 })
 
 test('wallet balance subtracts redeems from earned points', () => {
@@ -741,9 +778,19 @@ test('wallet balance subtracts redeems from earned points', () => {
   assert.equal(balance, 30)
 })
 
-test('redeemReward fails with insufficient_points when balance is below reward cost and a cheaper alternative is available', async () => {
+test('redeemReward fails with reward_locked when the unlock rule is not satisfied', async () => {
   const state: MockState = {
-    daily_plans: [],
+    daily_plans: [
+      {
+        id: 'plan-locked',
+        profile_id: 'profile-1',
+        plan_date: new Date().toISOString().split('T')[0],
+        status: 'active',
+        agent_summary: 'Plan original',
+        created_from: 'manual',
+        created_at: '2026-05-04T08:00:00.000Z',
+      },
+    ],
     daily_plan_items: [],
     user_activities: [],
     check_ins: [],
@@ -755,6 +802,7 @@ test('redeemReward fails with insufficient_points when balance is below reward c
         name: 'Weekend getaway',
         cost_points: 100,
         status: 'active',
+        unlock_rule: { type: 'min_completions', count: 2 },
       },
       {
         id: 'reward-affordable',
@@ -762,8 +810,10 @@ test('redeemReward fails with insufficient_points when balance is below reward c
         name: 'Coffee break',
         cost_points: 5,
         status: 'active',
+        unlock_rule: { type: 'min_completions', count: 1 },
       },
     ],
+    reward_redemptions: [],
     wallet_transactions: [
       {
         id: 'wallet-1',
@@ -796,6 +846,6 @@ test('redeemReward fails with insufficient_points when balance is below reward c
   assert.equal(result.ok, false)
   if (result.ok) return
 
-  assert.equal(result.error.code, 'insufficient_points')
+  assert.equal(result.error.code, 'reward_locked')
   assert.equal(state.wallet_transactions.length, 1)
 })

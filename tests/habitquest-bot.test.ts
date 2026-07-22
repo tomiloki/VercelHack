@@ -49,7 +49,7 @@ test('normalizes a Telegram update into a shared bot event', () => {
 })
 
 test('creates a new conversation thread when the adapter sends an explicit profile mapping', async () => {
-  let createdThreadInput: { profileId: string } | null = null
+  let createdProfileId = ''
 
   const repository: ConversationThreadRepository = {
     findThreadByChannelAndExternalThreadId: async () => null,
@@ -61,7 +61,7 @@ test('creates a new conversation thread when the adapter sends an explicit profi
       coach_tone: 'collaborative',
     }),
     createThread: async (input) => {
-      createdThreadInput = { profileId: input.profileId }
+      createdProfileId = input.profileId
 
       return {
         id: 'thread-db-1',
@@ -81,8 +81,7 @@ test('creates a new conversation thread when the adapter sends an explicit profi
   const resolveConversation = createConversationThreadResolver({ repository })
   const resolved = await resolveConversation(createEvent())
 
-  assert.ok(createdThreadInput)
-  assert.equal(createdThreadInput.profileId, 'profile-1')
+  assert.equal(createdProfileId, 'profile-1')
   assert.equal(resolved.thread.id, 'thread-db-1')
   assert.equal(resolved.profile.id, 'profile-1')
 })

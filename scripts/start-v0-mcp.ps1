@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 $projectRoot = "C:\PROYECTOS\VercelHack"
 $envFile = Join-Path $projectRoot '.env.local'
 
@@ -11,7 +11,7 @@ Get-Content -LiteralPath $envFile | ForEach-Object {
   if (-not $line -or $line.StartsWith('#')) { return }
   $parts = $line -split '=', 2
   if ($parts.Count -eq 2) {
-    $name = $parts[0].Trim()
+    $name = $parts[0].Trim().Trim([char]0xFEFF)
     $value = $parts[1].Trim()
     if (($value.StartsWith('"') -and $value.EndsWith('"')) -or ($value.StartsWith("'") -and $value.EndsWith("'"))) {
       $value = $value.Substring(1, $value.Length - 2)

@@ -1,130 +1,89 @@
-# HabitQuest - Product Vision
+# HabitQuest Product Brief
 
-## Elevator pitch
+HabitQuest is a conversation-first wellbeing coach for the moment when a user thinks:
 
-HabitQuest is a conversational coach for behavioral wellbeing. It helps people turn intention into daily action: define goals, create a realistic plan without rigid schedules, follow up during the day with check-ins, and unlock personal rewards through a points wallet.
+> I do not know what to do right now, but I want to make a better decision in the next few seconds.
 
-This is not a classic habit tracker. The agent is the core product. The web dashboard is a companion surface for review, editing, and visibility.
+The MVP turns vague intention into a short daily plan, adapts that plan through check-ins, and unlocks conscious permissions through readable rules.
 
-## Problem
+## North star
 
-Many people want to take care of their day, focus better, rest better, reduce impulsive behavior, and still enjoy personal rewards. The issue is not only willpower. The issue is usually the system:
-
-- vague goals;
-- oversized plans;
-- rewards without awareness;
-- no adaptation when energy, stress, or time changes;
-- tracking split across notes, apps, and chat.
+Give the user 3-5 realistic actions in seconds.
 
 ## Target user
 
-The MVP targets general wellbeing: people who want to manage their day better, do more positive activities, moderate avoidable patterns, and enjoy rewards in a more conscious way.
+General habit and wellbeing users who are not looking for a complex tracker. They need clarity, not another rigid schedule.
 
-The MVP does not target a clinical niche. That keeps the demo broad, understandable, and responsible.
-
-## Value proposition
-
-HabitQuest helps the user answer three questions every day:
-
-1. What can I do today that helps me feel better?
-2. What personal reward do I want to enjoy without losing control?
-3. How do I adapt the plan when the day changes?
-
-MVP promise:
-
-> Talk to HabitQuest, create a realistic daily plan, complete positive activities, and unlock personal rewards with earned points.
-
-## Core loop
+## Product loop
 
 ```mermaid
-flowchart LR
-  A[Conversational onboarding] --> B[On-demand daily plan]
-  B --> C[Check-ins during the day]
-  C --> D[Complete activities]
-  D --> E[Points wallet]
-  E --> F[Personal rewards]
+flowchart TD
+  A[Anonymous demo user] --> B[Short conversational setup]
+  B --> C[Coach creates today's plan]
+  C --> D[User completes concrete actions]
+  D --> E[Conscious permissions unlock]
+  C --> F[User checks in]
   F --> C
 ```
 
-## Experience pillars
+## Core concepts
 
-### Conversational onboarding
+### Coach
 
-The agent learns:
+The coach is the primary interface. It should:
 
-- wellbeing goals;
-- activities the user wants to do more often;
-- patterns the user wants to avoid or moderate;
-- approximate available time;
-- desired personal rewards;
-- preferred coach tone.
+- ask for minimal context;
+- create a short plan;
+- adapt when the user is tired, stressed, or short on time;
+- explain rewards as conscious permissions.
 
-### Daily plan without fixed schedules
+### Daily plan
 
-The plan includes activities with duration and suggested order, but no required time blocks.
+A daily plan contains 3-5 actions with duration and rationale. No fixed clock times. No arbitrary scoring.
 
 Example:
 
-- Walk outside - 15 min - +20 pts
-- Meditate - 10 min - +25 pts
-- Read - 20 min - +15 pts
-- Clean workspace - 10 min - +10 pts
+- Walk outside - 15 min - reset energy
+- Drink water - 1 min - easy start
+- Breathe for 5 minutes - reduce friction
 
-### Check-ins and adaptation
+### Conscious permissions
 
-The user can say:
+Rewards are not purchases. They are intentional permissions unlocked by clear rules, for example:
 
-- "I already walked."
-- "I am tired."
-- "I have less time now."
-- "I want a reward."
-- "Adjust my plan."
+- Complete 2 actions today.
+- Complete the full plan.
+- Complete one action from a category.
 
-The agent logs progress, updates expectations, and proposes realistic alternatives.
+The user should understand why a permission is available.
 
-### Flexible wallet
+## Dashboard role
 
-Positive activities earn points. Personal rewards spend points. If the user does not have enough points, the agent does not punish them. It explains what is missing and proposes a small action to unlock the reward.
+The dashboard is a companion view. It shows:
 
-### Companion dashboard
+- today's plan;
+- completed and pending actions;
+- unlocked conscious permissions;
+- latest check-in context.
 
-The dashboard is used to:
+It must not become the source of truth. Supabase remains the persistent state.
 
-- see today's plan;
-- review progress;
-- see earned, spent, and available points;
-- edit activities and rewards;
-- review simple history.
+## MVP scope
 
-## UX principles
+In scope:
 
-- Collaborative coach, not boss.
-- Behavioral wellbeing, not medical promise.
-- Small actionable steps over perfect plans.
-- Rewards without guilt.
-- Conversation first.
-- Explain why the agent suggests an activity or reward.
+- anonymous demo flow;
+- short onboarding;
+- daily planning;
+- check-ins and replanning;
+- completing plan items;
+- conscious permission redemption;
+- mobile-first dashboard.
 
-## What we do not promise
+Out of scope for now:
 
-HabitQuest does not promise:
-
-- medical diagnosis;
-- mental health treatment;
-- guaranteed hormone regulation;
-- clinical cortisol reduction;
-- measurable dopamine increase;
-- replacement for therapy, medicine, or professional care.
-
-Use language around wellbeing, habits, planning, focus, energy, rest, and conscious rewards.
-
-## Demo story
-
-1. User opens chat and says: "I want to organize my day better."
-2. The agent runs a short onboarding.
-3. The user asks for today's plan.
-4. The agent proposes 4 activities with duration and points.
-5. The user completes an activity by chat.
-6. The dashboard shows points and progress.
-7. The user asks for a reward.
-8. The agent allows redemption or proposes how to unlock it.
+- native mobile app;
+- medical claims;
+- complex analytics;
+- social features;
+- paid subscriptions.

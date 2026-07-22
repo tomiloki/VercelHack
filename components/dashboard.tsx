@@ -5,7 +5,6 @@ import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import { BalanceMeter } from './balance-meter'
 import { ActivityCard } from './activity-card'
-import { AddActivityDialog } from './add-activity-dialog'
 import { ChatPanel } from './chat-panel'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
@@ -20,7 +19,6 @@ import {
   CheckCircle2,
   Gift,
   ListChecks,
-  Lock,
   MessageCircle,
   Settings,
   Sparkles,
@@ -41,10 +39,10 @@ function toActivityShape(item: UserActivityItem): Activity {
     name: item.name,
     icon: item.category.toLowerCase(),
     type: item.type,
-    points: item.points,
     duration: item.durationMinutes ?? undefined,
     category: item.category,
     description: item.description ?? undefined,
+    unlockRuleLabel: item.unlockRuleLabel ?? undefined,
   }
 }
 
@@ -55,42 +53,31 @@ type DashboardProps = {
   initialActivities: UserActivityItem[]
 }
 
-export function Dashboard({ profileId, displayName, initialSummary, initialActivities }: DashboardProps) {
+export function Dashboard({ profileId: _profileId, displayName, initialSummary, initialActivities }: DashboardProps) {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<'positive' | 'treats'>('positive')
   const [isPending, startTransition] = useTransition()
 
   const scrollToCoachChat = () => {
-    document.getElementById('coach-chat')?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start',
-    })
+    document.getElementById('coach-chat')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const scrollToTodayPlan = () => {
+    document.getElementById('today-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   const planItems = (initialSummary?.items ?? []).filter((item) => item.status !== 'replaced')
   const completedItemsCount = initialSummary?.completedItemsCount ?? 0
   const pendingItemsCount = initialSummary?.pendingItemsCount ?? 0
+  const unlockedRewardsCount = initialSummary?.unlockedRewardsCount ?? 0
   const totalPlanItems = completedItemsCount + pendingItemsCount
   const completionRate = totalPlanItems > 0 ? Math.round((completedItemsCount / totalPlanItems) * 100) : 0
-
-  const availablePoints = initialSummary?.availablePoints ?? 0
-  const completedPoints = initialSummary?.completedPoints ?? 0
-  const redeemedPoints = initialSummary?.redeemedPoints ?? 0
 
   const allActivities = initialActivities.map(toActivityShape)
   const positiveActivities = allActivities.filter((a) => a.type === 'positive')
   const treatActivities = allActivities.filter((a) => a.type === 'treat')
-
-  const sortedRewards = [...treatActivities].sort((a, b) => {
-    const aAffordable = availablePoints >= a.points
-    const bAffordable = availablePoints >= b.points
-    if (aAffordable && !bAffordable) return -1
-    if (!aAffordable && bAffordable) return 1
-    return a.points - b.points
-  })
-
-  const nextReward = treatActivities.find((r) => r.points <= availablePoints) ?? treatActivities[0]
-  const affordableRewards = sortedRewards.filter((r) => availablePoints >= r.points)
+  const sortedRewards = [...treatActivities].sort((a, b) => a.name.localeCompare(b.name))
+  const nextReward = sortedRewards[0]
 
   const groupByCategory = (activities: Activity[]) =>
     activities.reduce(
@@ -132,9 +119,7 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
             </div>
             <div>
               <h1 className="font-serif text-xl font-semibold leading-none text-foreground">HabitQuest</h1>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {displayName}
-              </p>
+              <p className="mt-1 text-xs text-muted-foreground">{displayName}</p>
             </div>
           </div>
 
@@ -145,13 +130,13 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Open settings">
+                <Button variant="ghost" size="icon" aria-label="Abrir configuracion">
                   <Settings className="h-5 w-5" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleSignOut}>Cerrar sesión</DropdownMenuItem>
+                <DropdownMenuItem onClick={handleSignOut}>Cerrar sesion</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -159,7 +144,6 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
       </header>
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">
-        {/* Hero + plan progress */}
         <section className="grid gap-4 lg:grid-cols-[1.35fr_0.65fr]">
           <Card className="relative overflow-hidden border-primary/15 bg-gradient-to-br from-primary/12 via-card to-treat/10 p-6">
             <div className="absolute right-0 top-0 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
@@ -169,18 +153,18 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
                 Tu coach personal
               </p>
               <h2 className="font-serif text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
-                Manejá el día con un coach, no con otra lista rígida.
+                No sabes que hacer ahora. Te damos el proximo paso.
               </h2>
               <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">
-                HabitQuest convierte tus objetivos de bienestar en un plan diario flexible. Completá acciones
-                positivas, ganás puntos y desbloqueás tus recompensas favoritas.
+                HabitQuest baja el ruido a 3-5 acciones realistas para hoy y desbloquea permisos conscientes con
+                reglas claras. Menos plan perfecto, mas movimiento en segundos.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Button className="gap-2" onClick={scrollToCoachChat}>
                   <MessageCircle className="h-4 w-4" />
                   Hacer check-in
                 </Button>
-                <Button variant="outline" className="gap-2 bg-background/60">
+                <Button variant="outline" className="gap-2 bg-background/60" onClick={scrollToTodayPlan}>
                   <CalendarCheck className="h-4 w-4" />
                   Ver el plan de hoy
                 </Button>
@@ -200,35 +184,30 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
             </div>
             <div className="mt-5 space-y-3">
               <div className="h-3 overflow-hidden rounded-full bg-muted">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${completionRate}%` }}
-                  className="h-full rounded-full bg-positive"
-                />
+                <motion.div initial={{ width: 0 }} animate={{ width: `${completionRate}%` }} className="h-full rounded-full bg-positive" />
               </div>
               <p className="text-sm text-muted-foreground">
-                {completedItemsCount} acciones completadas hoy. Próxima recompensa:{' '}
-                <span className="font-medium text-foreground">{nextReward?.name ?? 'elegí una'}</span>
+                {completedItemsCount} acciones completadas hoy. Proximo permiso:{' '}
+                <span className="font-medium text-foreground">{nextReward?.name ?? 'elegi uno'}</span>
               </p>
             </div>
           </Card>
         </section>
 
-        {/* Wallet + today's plan */}
         <section className="grid gap-6 lg:grid-cols-[0.95fr_1.05fr]">
           <BalanceMeter
-            availablePoints={availablePoints}
-            completedPoints={completedPoints}
-            redeemedPoints={redeemedPoints}
+            completedItemsCount={completedItemsCount}
+            pendingItemsCount={pendingItemsCount}
+            unlockedRewardsCount={unlockedRewardsCount}
           />
 
-          <Card className="p-5">
+          <Card id="today-plan" className="p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-primary">Hoy</p>
                 <h2 className="font-serif text-2xl font-semibold text-foreground">Plan del coach</h2>
                 <p className="text-sm text-muted-foreground">
-                  {initialSummary?.agentSummary ?? 'Acciones por duración. Sin horarios fijos.'}
+                  {initialSummary?.agentSummary ?? 'Acciones por duracion. Sin horarios fijos.'}
                 </p>
               </div>
               <Target className="h-6 w-6 text-primary" />
@@ -236,10 +215,10 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
 
             {planItems.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
-                <p className="text-sm text-muted-foreground">Todavía no hay plan para hoy.</p>
+                <p className="text-sm text-muted-foreground">Todavia no hay plan para hoy.</p>
                 <Button size="sm" variant="outline" onClick={scrollToCoachChat}>
                   <MessageCircle className="mr-2 h-4 w-4" />
-                  Pedile al coach que planifique tu día
+                  Pedile al coach que planifique tu dia
                 </Button>
               </div>
             ) : (
@@ -263,12 +242,7 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="font-medium text-foreground">{item.title}</p>
-                          <span className="rounded-full bg-positive/10 px-2 py-0.5 text-xs font-medium text-positive">
-                            +{item.points} pts
-                          </span>
-                          {item.durationMinutes && (
-                            <span className="text-xs text-muted-foreground">{item.durationMinutes} min</span>
-                          )}
+                          {item.durationMinutes && <span className="text-xs text-muted-foreground">{item.durationMinutes} min</span>}
                         </div>
                         {item.rationale && <p className="mt-1 text-sm text-muted-foreground">{item.rationale}</p>}
                       </div>
@@ -280,7 +254,6 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
           </Card>
         </section>
 
-        {/* Latest check-in */}
         {initialSummary?.recentCheckIn && (
           <section>
             <Card className="border-primary/15 bg-primary/5 p-4">
@@ -289,7 +262,7 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
                   <MessageCircle className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-medium text-primary">Último check-in · {initialSummary.recentCheckIn.intent}</p>
+                  <p className="text-xs font-medium text-primary">Ultimo check-in - {initialSummary.recentCheckIn.intent}</p>
                   <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{initialSummary.recentCheckIn.message}</p>
                 </div>
               </div>
@@ -297,16 +270,15 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
           </section>
         )}
 
-        {/* Rewards snapshot — availability based on wallet */}
         {sortedRewards.length > 0 && (
           <section>
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <h2 className="font-serif text-2xl font-semibold text-foreground">Tus recompensas</h2>
                 <p className="text-sm text-muted-foreground">
-                  {affordableRewards.length > 0
-                    ? `${affordableRewards.length} recompensa${affordableRewards.length > 1 ? 's' : ''} lista${affordableRewards.length > 1 ? 's' : ''} para canjear · ${availablePoints} pts disponibles`
-                    : `${availablePoints} pts disponibles · seguí sumando para desbloquear recompensas`}
+                  {unlockedRewardsCount > 0
+                    ? `${unlockedRewardsCount} permiso${unlockedRewardsCount > 1 ? 's' : ''} consciente${unlockedRewardsCount > 1 ? 's' : ''} disponible${unlockedRewardsCount > 1 ? 's' : ''} hoy`
+                    : 'Completa acciones para desbloquear permisos conscientes'}
                 </p>
               </div>
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-treat/10 text-treat">
@@ -315,58 +287,38 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {sortedRewards.map((reward) => {
-                const canAfford = availablePoints >= reward.points
-                const deficit = reward.points - availablePoints
-                return (
-                  <motion.div
-                    key={reward.id}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="flex flex-col gap-1"
-                  >
-                    <ActivityCard activity={reward} availablePoints={availablePoints} />
-                    {!canAfford && (
-                      <div className="flex items-center gap-1.5 rounded-xl border border-dashed border-treat/30 px-3 py-2 text-xs font-medium text-treat/70">
-                        <Lock className="h-3.5 w-3.5 shrink-0" />
-                        Faltan {deficit} pts — preguntale al coach cómo ganarlos
-                      </div>
-                    )}
-                  </motion.div>
-                )
-              })}
+              {sortedRewards.map((reward) => (
+                <motion.div key={reward.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-1">
+                  <ActivityCard activity={reward} />
+                </motion.div>
+              ))}
             </div>
           </section>
         )}
 
-        {/* Coach chat */}
         <section>
           <ChatPanel displayName={displayName} />
         </section>
 
-        {/* Full marketplace */}
         <section>
           <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'positive' | 'treats')}>
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="font-serif text-2xl font-semibold text-foreground">Catálogo de acciones</h2>
+                <h2 className="font-serif text-2xl font-semibold text-foreground">Catalogo de acciones</h2>
                 <p className="text-sm text-muted-foreground">
-                  Sumá puntos con acciones positivas. Canjeá recompensas cuando estés listo.
+                  Elegi acciones concretas y desbloquea permisos conscientes con reglas claras.
                 </p>
               </div>
-              <div className="flex items-center gap-3">
-                <TabsList className="grid w-full grid-cols-2 sm:w-[280px]">
-                  <TabsTrigger value="positive" className="gap-2">
-                    <Zap className="h-4 w-4" />
-                    Acciones
-                  </TabsTrigger>
-                  <TabsTrigger value="treats" className="gap-2">
-                    <Gift className="h-4 w-4" />
-                    Recompensas
-                  </TabsTrigger>
-                </TabsList>
-                <AddActivityDialog />
-              </div>
+              <TabsList className="grid w-full grid-cols-2 sm:w-[280px]">
+                <TabsTrigger value="positive" className="gap-2">
+                  <Zap className="h-4 w-4" />
+                  Acciones
+                </TabsTrigger>
+                <TabsTrigger value="treats" className="gap-2">
+                  <Gift className="h-4 w-4" />
+                  Recompensas
+                </TabsTrigger>
+              </TabsList>
             </div>
 
             <TabsContent value="positive" className="space-y-6">
@@ -374,9 +326,7 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
                 <motion.div key={category} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-3">
                   <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">{category}</h3>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {activities.map((activity) => (
-                      <ActivityCard key={activity.id} activity={activity} availablePoints={availablePoints} />
-                    ))}
+                    {activities.map((activity) => <ActivityCard key={activity.id} activity={activity} />)}
                   </div>
                 </motion.div>
               ))}
@@ -389,9 +339,9 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
                     <Sparkles className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="font-medium text-foreground">Personal rewards</h3>
+                    <h3 className="font-medium text-foreground">Permisos conscientes</h3>
                     <p className="text-sm text-muted-foreground">
-                      Not restriction. Intention. Use points you earned to enjoy a reward consciously.
+                      No es restriccion: es intencion. Disfruta un permiso cuando la regla sea clara y el dia tenga avance real.
                     </p>
                   </div>
                 </div>
@@ -401,9 +351,7 @@ export function Dashboard({ profileId, displayName, initialSummary, initialActiv
                 <motion.div key={category} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-3">
                   <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">{category}</h3>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {activities.map((activity) => (
-                      <ActivityCard key={activity.id} activity={activity} availablePoints={availablePoints} />
-                    ))}
+                    {activities.map((activity) => <ActivityCard key={activity.id} activity={activity} />)}
                   </div>
                 </motion.div>
               ))}

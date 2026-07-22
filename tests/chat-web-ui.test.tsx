@@ -53,7 +53,6 @@ test('fallback helpers detect planning and check-in prompts and format markdown 
         id: 'item-1',
         title: 'Caminar 15 minutos',
         durationMinutes: 15,
-        points: 20,
         position: 1,
         status: 'pending',
         rationale: 'Sube energía sin fricción.',
@@ -75,7 +74,6 @@ test('fallback helpers detect planning and check-in prompts and format markdown 
         id: 'item-2',
         title: 'Tomar agua',
         durationMinutes: 1,
-        points: 5,
         position: 1,
         status: 'pending',
         rationale: 'Adaptada por energía baja: Estoy cansado.',
@@ -89,25 +87,20 @@ test('fallback helpers detect planning and check-in prompts and format markdown 
     planDate: '2026-05-04',
     planStatus: 'active',
     agentSummary: 'Plan chico.',
-    availablePoints: 25,
-    completedPoints: 40,
-    redeemedPoints: 15,
     completedItemsCount: 2,
     pendingItemsCount: 1,
+    unlockedRewardsCount: 1,
     items: [],
     recentCheckIn: null,
   })
 
   assert.match(planMarkdown, /## Plan de hoy/)
-  assert.match(planMarkdown, /1\.\s+\*\*Caminar 15 minutos\*\*/)
-  assert.match(planMarkdown, /20 pts/)
+  assert.match(planMarkdown, /1\.\s+\*\*Caminar 15 minutos\*\* - 15 min/)
   assert.match(planMarkdown, /15 min/)
   assert.match(checkInMarkdown, /## Ajuste del plan/)
   assert.match(checkInMarkdown, /Tomar agua/)
-  assert.match(summaryMarkdown, /Puntos ganados:\*\* 40/)
-  assert.match(summaryMarkdown, /Puntos canjeados:\*\* 15/)
-  assert.match(summaryMarkdown, /Puntos disponibles:\*\* 25/)
-  assert.match(formatGenericCoachMarkdown('Tengo poca energía'), /## Próximo paso/)
+  assert.match(summaryMarkdown, /Permisos conscientes desbloqueados:\*\* 1/)
+  assert.match(formatGenericCoachMarkdown('Tengo poca energia'), /## Proximo paso/)
 })
 
 function extractAssistantTextFromEventStream(body: string) {
@@ -140,7 +133,6 @@ test('chat route streams an ordered daily plan end to end when planning data is 
               id: 'item-1',
               title: 'Caminar 15 minutos',
               durationMinutes: 15,
-              points: 20,
               position: 1,
               status: 'pending',
               rationale: 'Sube energía sin fricción.',
@@ -149,7 +141,6 @@ test('chat route streams an ordered daily plan end to end when planning data is 
               id: 'item-2',
               title: 'Tomar agua',
               durationMinutes: 1,
-              points: 5,
               position: 2,
               status: 'pending',
               rationale: 'Te da un arranque simple.',
@@ -199,8 +190,8 @@ test('chat route streams an ordered daily plan end to end when planning data is 
   const assistantText = extractAssistantTextFromEventStream(body)
 
   assert.match(assistantText, /## Plan de hoy/)
-  assert.match(assistantText, /1\.\s+\*\*Caminar 15 minutos\*\* · 20 pts · 15 min/)
-  assert.match(assistantText, /2\.\s+\*\*Tomar agua\*\* · 5 pts · 1 min/)
+  assert.match(assistantText, /1\.\s+\*\*Caminar 15 minutos\*\* - 15 min/)
+  assert.match(assistantText, /2\.\s+\*\*Tomar agua\*\* - 1 min/)
   assert.match(assistantText, /Sube energía sin fricción\./)
   assert.doesNotMatch(assistantText, /\b\d{1,2}:\d{2}\b/)
 })
@@ -231,7 +222,6 @@ test('chat route streams an adapted plan end to end when the user checks in with
               id: 'item-1',
               title: 'Tomar agua',
               durationMinutes: 1,
-              points: 5,
               position: 1,
               status: 'pending',
               rationale: 'Adaptada por energía baja: Estoy cansado y con poco tiempo hoy.',
@@ -240,7 +230,6 @@ test('chat route streams an adapted plan end to end when the user checks in with
               id: 'item-2',
               title: 'Respirar 5 minutos',
               durationMinutes: 5,
-              points: 10,
               position: 2,
               status: 'pending',
               rationale: 'Adaptada por energía baja: Estoy cansado y con poco tiempo hoy.',
@@ -285,7 +274,7 @@ test('chat route streams an adapted plan end to end when the user checks in with
   const assistantText = extractAssistantTextFromEventStream(body)
 
   assert.match(assistantText, /## Ajuste del plan/)
-  assert.match(assistantText, /1\.\s+\*\*Tomar agua\*\* · 5 pts · 1 min/)
-  assert.match(assistantText, /2\.\s+\*\*Respirar 5 minutos\*\* · 10 pts · 5 min/)
+  assert.match(assistantText, /1\.\s+\*\*Tomar agua\*\* - 1 min/)
+  assert.match(assistantText, /2\.\s+\*\*Respirar 5 minutos\*\* - 5 min/)
   assert.match(assistantText, /Ajusté el plan a una versión más liviana/)
 })

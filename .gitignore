@@ -13,10 +13,16 @@ next.user-config.*
 # Common ignores
 node_modules
 .next/
+.next-dev*.log
+tsconfig.tsbuildinfo
+.playwright-mcp/
+.claude/
+supabase/.temp/
 .DS_Store
 # Explicit env safety
 .env
 .env.local
 .env.*
 !.env.example
+tests/.last-supabase-test-users.json
 

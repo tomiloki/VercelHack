@@ -1,7 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MockLanguageModelV3, mockValues } from 'ai/test'
+import { MockLanguageModelV3 } from 'ai/test'
 import { createHabitQuestAgent, HABITQUEST_AGENT_INSTRUCTIONS } from '../lib/ai/habitquest-agent'
+
+type MockGenerateResult = Awaited<ReturnType<MockLanguageModelV3['doGenerate']>>
+
+function mockGenerateValues(...values: MockGenerateResult[]) {
+  let index = 0
+
+  return async () => {
+    const value = values[index]
+    index += 1
+
+    if (!value) {
+      throw new Error(`No mock generate result configured for call ${index}`)
+    }
+
+    return value
+  }
+}
 
 function createUsage() {
   return {
@@ -29,7 +46,7 @@ test('agent instructions enforce collaborative coaching and responsible framing'
   assert.match(HABITQUEST_AGENT_INSTRUCTIONS, /tired, stressed, or short on time/i)
   assert.match(HABITQUEST_AGENT_INSTRUCTIONS, /use logCheckIn to store the state and adapt today's plan/i)
   assert.match(HABITQUEST_AGENT_INSTRUCTIONS, /ordered list/i)
-  assert.match(HABITQUEST_AGENT_INSTRUCTIONS, /estimated duration, points, and a short rationale/i)
+  assert.match(HABITQUEST_AGENT_INSTRUCTIONS, /estimated duration and a short rationale/i)
   assert.match(HABITQUEST_AGENT_INSTRUCTIONS, /Do not assign clock times or fixed schedules/i)
 })
 
@@ -37,7 +54,7 @@ test('agent can use a real planning tool through the tool loop', async () => {
   const calls: Array<{ focus: string | null | undefined; maxItems: number | undefined }> = []
 
   const model = new MockLanguageModelV3({
-    doGenerate: mockValues(
+    doGenerate: mockGenerateValues(
       {
         content: [
           {
@@ -126,7 +143,7 @@ test('agent can log a fatigue check-in and rely on the adapted plan result', asy
   const checkInCalls: Array<{ message: string; intent: string | null | undefined }> = []
 
   const model = new MockLanguageModelV3({
-    doGenerate: mockValues(
+    doGenerate: mockGenerateValues(
       {
         content: [
           {
@@ -187,7 +204,6 @@ test('agent can log a fatigue check-in and rely on the adapted plan result', asy
                 id: 'item-1',
                 title: 'Tomar agua',
                 durationMinutes: 1,
-                points: 5,
                 position: 1,
                 status: 'pending',
                 rationale: 'Adaptada por energía baja: Estoy cansado y con poco tiempo hoy.',
@@ -225,7 +241,7 @@ test('agent can complete onboarding when user describes their goals', async () =
   const onboardingCalls: Array<{ goalIds: string[] }> = []
 
   const model = new MockLanguageModelV3({
-    doGenerate: mockValues(
+    doGenerate: mockGenerateValues(
       {
         content: [
           {
@@ -292,11 +308,11 @@ test('agent can complete onboarding when user describes their goals', async () =
   assert.match(result.text, /configuré|actividades|objetivos/i)
 })
 
-test('agent can mark an activity as complete and report points awarded', async () => {
+test('agent can mark an activity as complete and report unlocked permissions', async () => {
   const completionCalls: Array<{ planItemId: string }> = []
 
   const model = new MockLanguageModelV3({
-    doGenerate: mockValues(
+    doGenerate: mockGenerateValues(
       {
         content: [
           {
@@ -316,7 +332,7 @@ test('agent can mark an activity as complete and report points awarded', async (
         content: [
           {
             type: 'text',
-            text: '¡Excelente! Ganaste 20 puntos por caminar. Ya tenés 35 disponibles.',
+            text: 'Excelente! Registre la accion. Ya tenes 1 permiso consciente desbloqueado.',
           },
         ],
         finishReason: { unified: 'stop', raw: 'stop' },
@@ -339,9 +355,8 @@ test('agent can mark an activity as complete and report points awarded', async (
           data: {
             planItemId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
             completionId: 'completion-1',
-            walletTransactionId: 'wallet-1',
-            pointsAwarded: 20,
-            availablePoints: 35,
+            completedItemsCount: 1,
+            unlockedRewardsCount: 1,
             planStatus: 'active',
           },
         }
@@ -358,14 +373,14 @@ test('agent can mark an activity as complete and report points awarded', async (
 
   assert.equal(completionCalls.length, 1)
   assert.equal(completionCalls[0]?.planItemId, 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')
-  assert.match(result.text, /20 puntos|35/i)
+  assert.match(result.text, /permiso consciente|desbloqueado/i)
 })
 
-test('agent can redeem a reward and report remaining points', async () => {
+test('agent can redeem an unlocked conscious permission', async () => {
   const redeemCalls: Array<{ rewardId: string }> = []
 
   const model = new MockLanguageModelV3({
-    doGenerate: mockValues(
+    doGenerate: mockGenerateValues(
       {
         content: [
           {
@@ -385,7 +400,7 @@ test('agent can redeem a reward and report remaining points', async () => {
         content: [
           {
             type: 'text',
-            text: '¡Dale! Canjeaste Gaming session. Te quedan 10 puntos.',
+            text: 'Dale! Usaste Gaming session como permiso consciente. Regla: Completa 2 acciones hoy.',
           },
         ],
         finishReason: { unified: 'stop', raw: 'stop' },
@@ -409,8 +424,8 @@ test('agent can redeem a reward and report remaining points', async () => {
           data: {
             rewardId: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
             rewardName: 'Gaming session',
-            walletTransactionId: 'wallet-2',
-            remainingPoints: 10,
+            rewardRedemptionId: 'redemption-1',
+            unlockRuleLabel: 'Completa 2 acciones hoy',
           },
         }
       },
@@ -425,5 +440,5 @@ test('agent can redeem a reward and report remaining points', async () => {
 
   assert.equal(redeemCalls.length, 1)
   assert.equal(redeemCalls[0]?.rewardId, 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')
-  assert.match(result.text, /gaming session|canjeaste|10 puntos/i)
+  assert.match(result.text, /gaming session|permiso consciente|regla/i)
 })
